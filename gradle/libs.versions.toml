@@ -6,6 +6,8 @@ detekt = "1.23.8"
 coroutines = "1.11.0"
 composeMaterial3 = "1.9.0"
 sqldelight = "2.4.1"
+jaudiotagger = "3.0.1"
+napier = "2.7.1"
 
 [libraries]
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
@@ -20,6 +22,9 @@ compose-material3 = { module = "org.jetbrains.compose.material3:material3", vers
 sqldelight-sqlite-driver = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqldelight" }
 sqldelight-coroutines = { module = "app.cash.sqldelight:coroutines-extensions", version.ref = "sqldelight" }
 sqldelight-dialect = { module = "app.cash.sqldelight:sqlite-3-35-dialect", version.ref = "sqldelight" }
+
+jaudiotagger = { module = "net.jthink:jaudiotagger", version.ref = "jaudiotagger" }
+napier = { module = "io.github.aakira:napier", version.ref = "napier" }
 
 # Plugin artifacts used by build-logic
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }

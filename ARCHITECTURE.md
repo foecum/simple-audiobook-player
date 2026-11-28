@@ -17,7 +17,7 @@ decisions that the spec leaves open.
 
 ### The `updated_at` rule
 
-Repositories (`BookRepository`, `ProgressRepository`, `BookmarkRepository`) are the only
+Repositories (`BookRepository`, `ProgressRepository`, `BookmarkRepository`, plus `ChapterRepository` for chapters, which have no `updated_at`) are the only
 write API. Every local write takes `now` from an injected `Clock` and sets `updated_at` in
 the same SQL statement; callers cannot supply it, and `updatedAt` on a passed model is
 ignored. Sync is the one exception: `merge(...)` writes a remote entity exactly as given,
@@ -36,3 +36,45 @@ only run once every device has seen the tombstone.
 
 Repository suspend functions run on the injected IO dispatcher (`Dispatchers.IO` by default);
 `observe*` flows query on that dispatcher too.
+
+## Library scanning (`core:library`)
+
+`LibraryScanner` (JVM) walks the library folder read-only and returns `ScannedBook`s plus a
+list of `ScanProblem`s. `LibraryService.sync(root)` reconciles that with the database through
+`BookRepository`.
+
+### What is a book
+
+- A directory with exactly one audio file is one folder book (even an `.m4b`).
+- Otherwise each `.m4b` is its own book and the other audio files in the directory form one
+  folder book, played in natural order (`2.mp3` before `10.mp3`).
+- Audio files at the library root are single-file books, since the root cannot be a book.
+- Directories that only hold other directories are not books. Hidden entries (`.name`) and
+  symlinked directories are skipped.
+
+`Book.folderPath` is the book's folder, or the file itself for a single-file book, relative to
+the library root with `/` separators. `coverPath` is an image file name in the directory that
+holds the book. Only images already on disk are used; embedded art is not extracted.
+
+### Metadata
+
+Title: album tag, then title tag, then the folder (or file) name. Author: album-artist, then
+artist. The first file that has the tag wins. Duration is the sum of the file durations, or null
+when any file in the book could not be read. Unreadable files are logged with Napier, left out
+of the book and returned as problems; a book with no readable file is dropped.
+
+### Reconciling
+
+A book's identity is its relative `folderPath`. A rescan keeps the stored UUID (so progress and
+bookmarks survive), only writes books whose metadata changed (so `updated_at` and sync are not
+touched by a no-op rescan), soft-deletes books whose folder vanished, and revives tombstones
+whose folder returns. If the library root itself is missing or unreadable (for example an
+unmounted drive), `sync` throws `LibraryRootUnavailableException` and deletes nothing.
+
+Known limitation: moving or renaming a folder looks like a delete plus an add, so its progress
+does not follow. Matching by tag fingerprint would be a separate change.
+
+### Logging
+
+Common code logs through Napier. The desktop `main` installs `DebugAntilog`; without an antilog
+Napier discards messages.

@@ -13,6 +13,7 @@ public class AppDatabase internal constructor(
     private val db = SapDatabase(driver)
 
     public val books: BookRepository = BookRepository(db, clock, io)
+    public val chapters: ChapterRepository = ChapterRepository(db, io)
     public val progress: ProgressRepository = ProgressRepository(db, clock, io)
     public val bookmarks: BookmarkRepository = BookmarkRepository(db, clock, io)
 

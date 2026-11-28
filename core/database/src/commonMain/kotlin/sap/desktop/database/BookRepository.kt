@@ -8,10 +8,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import sap.desktop.db.SapDatabase
 import sap.desktop.model.Book
-import sap.desktop.model.Chapter
 
 /**
- * Books and their chapters. Every local write stamps `updated_at` from the [Clock] inside
+ * Books. Every local write stamps `updated_at` from the [Clock] inside
  * the SQL statement; callers cannot supply it. Only [merge] keeps a supplied timestamp.
  */
 public class BookRepository internal constructor(
@@ -28,6 +27,12 @@ public class BookRepository internal constructor(
             .asFlow()
             .mapToList(io)
             .map { rows -> rows.map { it.toModel() } }
+
+    /** Every book including tombstones. */
+    public suspend fun all(): List<Book> =
+        withContext(io) {
+            queries.selectAll().executeAsList().map { it.toModel() }
+        }
 
     /** Returns the book even if it is a tombstone. */
     public suspend fun get(id: String): Book? =
@@ -95,25 +100,5 @@ public class BookRepository internal constructor(
     public suspend fun purgeTombstones(olderThanMs: Long): Unit =
         withContext(io) {
             queries.purgeTombstones(olderThanMs)
-        }
-
-    public suspend fun chapters(bookId: String): List<Chapter> =
-        withContext(io) {
-            db.chapterQueries
-                .selectForBook(bookId)
-                .executeAsList()
-                .map { it.toModel() }
-        }
-
-    /** Replaces all chapters of [bookId] atomically. */
-    public suspend fun replaceChapters(
-        bookId: String,
-        chapters: List<Chapter>,
-    ): Unit =
-        withContext(io) {
-            db.transaction {
-                db.chapterQueries.deleteForBook(bookId)
-                chapters.forEach { db.chapterQueries.insert(bookId, it.title, it.startMs) }
-            }
         }
 }

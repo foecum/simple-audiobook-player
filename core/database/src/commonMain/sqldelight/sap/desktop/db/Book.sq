@@ -16,6 +16,9 @@ CREATE INDEX idx_book_updated_at ON book(updated_at);
 selectById:
 SELECT * FROM book WHERE id = :id;
 
+selectAll:
+SELECT * FROM book;
+
 selectActive:
 SELECT * FROM book WHERE deleted = 0 ORDER BY title COLLATE NOCASE;
 

@@ -92,7 +92,7 @@ class BookRepositoryTest {
                 db.books.upsert(book())
                 db.progress.save("b1", 500, 1.0f)
                 db.bookmarks.save(bookmark())
-                db.books.replaceChapters("b1", listOf(Chapter("b1", "One", 0)))
+                db.chapters.replace("b1", listOf(Chapter("b1", "One", 0)))
                 clock.now = 2_000
                 db.books.softDelete("b1")
 
@@ -100,7 +100,7 @@ class BookRepositoryTest {
                 assertNull(db.books.get("b1"))
                 assertNull(db.progress.get("b1"))
                 assertNull(db.bookmarks.get("bm1"))
-                assertTrue(db.books.chapters("b1").isEmpty())
+                assertTrue(db.chapters.forBook("b1").isEmpty())
             }
         }
 
@@ -123,12 +123,12 @@ class BookRepositoryTest {
         runTest {
             testDb(clock).use { db ->
                 db.books.upsert(book())
-                db.books.replaceChapters(
+                db.chapters.replace(
                     "b1",
                     listOf(Chapter("b1", "A", 0), Chapter("b1", "B", 100)),
                 )
-                db.books.replaceChapters("b1", listOf(Chapter("b1", null, 50)))
-                assertEquals(listOf(50L), db.books.chapters("b1").map { it.startMs })
+                db.chapters.replace("b1", listOf(Chapter("b1", null, 50)))
+                assertEquals(listOf(50L), db.chapters.forBook("b1").map { it.startMs })
             }
         }
 }

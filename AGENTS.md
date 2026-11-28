@@ -381,8 +381,10 @@ Build in this order unless told otherwise. Tick a box only when the task meets �
 
 - [x] 1. Gradle skeleton: `settings.gradle.kts`, version catalog, empty modules, CI check.
 - [x] 2. `core/model` + `core/database` (SQLDelight schema, queries, migrations), tests.
-- [ ] 3. `core/library` scanner (walk folders, jaudiotagger metadata), metadata extraction,
+- [x] 3. `core/library` scanner (walk folders, jaudiotagger metadata), metadata extraction,
       cover discovery, tests with a fixture folder.
+- [ ] 3b. Library file watching: `java.nio.file.WatchService` on the library root, debounced,
+      triggering `LibraryService.sync`; handle root unmount and recursive registration.
 - [ ] 4. Minimal Compose app: library list → open book → player screen with play/pause,
       wired to a `Player` interface with a fake implementation.
 - [ ] 5. `core/playback` VLCJ implementation; position callbacks; progress debounce.
