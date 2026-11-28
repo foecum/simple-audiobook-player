@@ -16,6 +16,7 @@ See [AGENTS.md](AGENTS.md) for the full specification.
 ```bash
 ./gradlew check            # tests + ktlint + detekt in every module
 ./gradlew ktlintFormat     # auto-format sources
+./gradlew :composeApp:run  # start the desktop app
 ```
 
 ## Modules
@@ -33,3 +34,10 @@ See [AGENTS.md](AGENTS.md) for the full specification.
 
 Shared build configuration lives in `build-logic/` (`sap.kmp-module` convention plugin).
 Dependency versions are in `gradle/libs.versions.toml`.
+
+## Running
+
+On first launch the app asks for your audiobook folder; each sub-folder holding audio files is
+one book. Settings are stored in `~/.config/simple-audiobook-player/settings.json` and the
+library database in `~/.local/share/simple-audiobook-player/`. Playback is simulated until the
+VLC backend lands (Task 5): the player screen moves its position but makes no sound.

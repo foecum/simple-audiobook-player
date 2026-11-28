@@ -1,0 +1,53 @@
+package sap.desktop.di
+
+import io.github.aakira.napier.Napier
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import org.koin.dsl.module
+import sap.desktop.database.AppDatabase
+import sap.desktop.database.DatabaseFactory
+import sap.desktop.database.DatabaseFile
+import sap.desktop.library.LibraryScanner
+import sap.desktop.library.LibraryService
+import sap.desktop.library.LibraryWatcher
+import sap.desktop.platform.AppPaths
+import sap.desktop.platform.ConfigStore
+import sap.desktop.platform.FolderPicker
+import sap.desktop.platform.JsonConfigStore
+import sap.desktop.platform.LibraryStatusSource
+import sap.desktop.platform.SwingFolderPicker
+import sap.desktop.platform.WatcherStatusSource
+import sap.desktop.playback.FakePlayer
+import sap.desktop.playback.Player
+import sap.desktop.ui.library.LibraryViewModel
+import sap.desktop.ui.player.PlayerViewModel
+
+private const val SETTINGS_FILE = "settings.json"
+
+internal val appModule =
+    module {
+        single {
+            CoroutineScope(
+                SupervisorJob() +
+                    Dispatchers.Main +
+                    CoroutineExceptionHandler {
+                        _,
+                        e,
+                        ->
+                        Napier.e("Unhandled error in app scope", e)
+                    },
+            )
+        }
+        single { DatabaseFactory.open(AppPaths.dataDir().resolve(DatabaseFile.NAME)) }
+        single { get<AppDatabase>().books }
+        single { get<AppDatabase>().progress }
+        single<ConfigStore> { JsonConfigStore(AppPaths.configDir().resolve(SETTINGS_FILE)) }
+        single<FolderPicker> { SwingFolderPicker() }
+        single { LibraryService(LibraryScanner(), get()) }
+        single<LibraryStatusSource> { WatcherStatusSource(LibraryWatcher(get<LibraryService>())) }
+        single<Player> { FakePlayer(get()) }
+        single { LibraryViewModel(get(), get(), get(), get(), get()) }
+        single { PlayerViewModel(get(), get(), get(), get()) }
+    }

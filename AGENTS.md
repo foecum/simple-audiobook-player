@@ -83,10 +83,10 @@ simple-audiobook-player/
 │       │   │   ├── library/
 │       │   │   ├── player/
 │       │   │   └── settings/
-│       │   └── platform/           # expect declarations
+│       │   └── platform/           # interfaces (ConfigStore, FolderPicker, ...)
 │       ├── jvmMain/kotlin/sap/desktop/
 │       │   ├── Main.kt             # desktop entry point
-│       │   └── platform/           # actual declarations (VLCJ, paths)
+│       │   └── platform/           # JVM implementations (VLCJ, paths, config)
 │       └── commonTest/kotlin/sap/desktop/
 ├── build-logic/                    # convention plugin `sap.kmp-module` (ktlint, detekt)
 ├── config/detekt/detekt.yml
@@ -385,7 +385,7 @@ Build in this order unless told otherwise. Tick a box only when the task meets �
       cover discovery, tests with a fixture folder.
 - [x] 3b. Library file watching: `java.nio.file.WatchService` on the library root, debounced,
       triggering `LibraryService.sync`; handle root unmount and recursive registration.
-- [ ] 4. Minimal Compose app: library list → open book → player screen with play/pause,
+- [x] 4. Minimal Compose app: library list → open book → player screen with play/pause,
       wired to a `Player` interface with a fake implementation.
 - [ ] 5. `core/playback` VLCJ implementation; position callbacks; progress debounce.
 - [ ] 6. Auto-rewind, sleep timer, bookmarks (DB + UI).

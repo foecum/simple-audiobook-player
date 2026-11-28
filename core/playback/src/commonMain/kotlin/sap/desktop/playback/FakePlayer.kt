@@ -1,0 +1,113 @@
+package sap.desktop.playback
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import sap.desktop.model.Book
+
+/**
+ * A [Player] that makes no sound: it advances a position in real time while "playing". It
+ * stands in for the VLC backend until that exists, and drives tests of everything above the
+ * player.
+ */
+public class FakePlayer(
+    private val scope: CoroutineScope,
+    private val tickMs: Long = DEFAULT_TICK_MS,
+) : Player {
+    private val mutableState = MutableStateFlow(PlayerState())
+    override val state: StateFlow<PlayerState> = mutableState.asStateFlow()
+
+    private var ticker: Job? = null
+
+    override suspend fun load(
+        book: Book,
+        startMs: Long,
+    ) {
+        stopTicker()
+        mutableState.value =
+            PlayerState(
+                state = PlaybackState.IDLE,
+                bookId = book.id,
+                positionMs = clamp(startMs, book.durationMs),
+                durationMs = book.durationMs,
+            )
+    }
+
+    override fun play() {
+        val current = mutableState.value
+        if (current.bookId == null || !current.state.canTransitionTo(PlaybackState.PLAYING)) return
+        val restart = current.state == PlaybackState.COMPLETED
+        mutableState.update {
+            it.copy(state = PlaybackState.PLAYING, positionMs = if (restart) 0 else it.positionMs)
+        }
+        startTicker()
+    }
+
+    override fun pause() {
+        if (!mutableState.value.state.canTransitionTo(PlaybackState.PAUSED)) return
+        stopTicker()
+        mutableState.update { it.copy(state = PlaybackState.PAUSED) }
+    }
+
+    override fun seekTo(positionMs: Long) {
+        mutableState.update { current ->
+            if (current.bookId ==
+                null
+            ) {
+                current
+            } else {
+                current.copy(positionMs = clamp(positionMs, current.durationMs))
+            }
+        }
+    }
+
+    override fun close() {
+        stopTicker()
+    }
+
+    private fun startTicker() {
+        stopTicker()
+        ticker =
+            scope.launch {
+                while (true) {
+                    delay(tickMs)
+                    if (!advance()) break
+                }
+            }
+    }
+
+    /** Moves the position forward one tick. Returns false once the book has ended. */
+    private fun advance(): Boolean {
+        var running = true
+        mutableState.update { current ->
+            val next = current.positionMs + tickMs
+            val end = current.durationMs
+            if (end != null && next >= end) {
+                running = false
+                current.copy(state = PlaybackState.COMPLETED, positionMs = end)
+            } else {
+                current.copy(positionMs = next)
+            }
+        }
+        return running
+    }
+
+    private fun stopTicker() {
+        ticker?.cancel()
+        ticker = null
+    }
+
+    private fun clamp(
+        positionMs: Long,
+        durationMs: Long?,
+    ): Long = positionMs.coerceIn(0, durationMs ?: Long.MAX_VALUE)
+
+    public companion object {
+        public const val DEFAULT_TICK_MS: Long = 250
+    }
+}

@@ -96,7 +96,37 @@ does not follow. Matching by tag fingerprint would be a separate change.
   caught and fails the flow.
 - Platform note: on macOS the JDK's `WatchService` polls (about every 10 s) and is slow on big
   trees. Linux and Windows use native events.
-- The flow is not wired to any UI yet; the Compose app collects it from Task 4 on.
+- The Compose app collects the flow through `LibraryStatusSource` (see below).
+
+## Playback (`core:playback`)
+
+`Player` is the only thing the UI talks to: `load`, `play`, `pause`, `seekTo`, and a
+`StateFlow<PlayerState>` (state, book id, position, duration). `FakePlayer` implements it with a
+ticking clock and no sound, following the §7 state machine; it is what the app uses until the
+VLCJ player (Task 5). `load` resets to `IDLE` at the given position and never autoplays. Playing
+a `COMPLETED` book restarts it from the beginning.
+
+## Desktop app (`composeApp`)
+
+- **Screens.** `LibraryScreen` lists the active books (sorted by title) with the state of the
+  library folder; tapping one opens `PlayerScreen`. There is no navigation library: `App` holds
+  one boolean. Going back pauses playback (there is no mini-player yet).
+- **View models** are plain classes with an injected `CoroutineScope`, exposing a `StateFlow` of
+  immutable UI state. `LibraryViewModel` combines the database flow, the saved library root and
+  the watcher status; `PlayerViewModel` combines the open book with `Player.state`.
+- **Platform seams.** `ConfigStore`, `FolderPicker` and `LibraryStatusSource` are interfaces in
+  `commonMain` (so view models stay portable and testable); the JVM implementations are
+  `JsonConfigStore`, `SwingFolderPicker` and `WatcherStatusSource`.
+- **Config.** Settings live in `settings.json` under the platform config dir
+  (`$XDG_CONFIG_HOME` or `~/.config` on Linux). First launch generates the device id. An
+  unparseable file is moved to `settings.json.corrupt` and replaced by defaults (logged).
+  The database lives under the data dir (`$XDG_DATA_HOME` or `~/.local/share`).
+- **First run.** With no library root saved the library screen asks for a folder; the choice is
+  saved, and the watcher starts on it. "Change folder" does the same later.
+- **DI.** One Koin module (`di/AppModule.kt`, JVM) wires everything; the app scope runs on
+  `Dispatchers.Main` and logs uncaught errors.
+- **Not yet.** Progress is read when a book opens but nothing writes it until Task 5, so the
+  library shows no progress bars; covers, bookmarks and chapters come later.
 
 ### Logging
 
