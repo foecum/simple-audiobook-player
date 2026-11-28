@@ -10,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import sap.desktop.ui.library.LibraryScreen
 import sap.desktop.ui.library.LibraryViewModel
+import sap.desktop.ui.player.BookmarkViewModel
+import sap.desktop.ui.player.PlayerActions
 import sap.desktop.ui.player.PlayerScreen
 import sap.desktop.ui.player.PlayerViewModel
 
@@ -19,21 +21,32 @@ internal const val APP_TITLE: String = "Simple Audiobook Player"
 internal fun App(
     library: LibraryViewModel,
     player: PlayerViewModel,
+    bookmarks: BookmarkViewModel,
 ) {
     var playerOpen by remember { mutableStateOf(false) }
     MaterialTheme {
         Surface {
             if (playerOpen) {
                 val state by player.state.collectAsState()
+                val bookmarkList by bookmarks.state.collectAsState()
                 PlayerScreen(
                     state = state,
-                    onTogglePlay = player::togglePlay,
-                    onSeek = player::seekTo,
-                    onSeekFinished = player::seekFinished,
-                    onBack = {
-                        player.close()
-                        playerOpen = false
-                    },
+                    bookmarks = bookmarkList,
+                    actions =
+                        PlayerActions(
+                            onTogglePlay = player::togglePlay,
+                            onSeek = player::seekTo,
+                            onSeekFinished = player::seekFinished,
+                            onBack = {
+                                player.close()
+                                playerOpen = false
+                            },
+                            onStartSleepTimer = player::startSleepTimer,
+                            onCancelSleepTimer = player::cancelSleepTimer,
+                            onAddBookmark = bookmarks::add,
+                            onJumpToBookmark = bookmarks::jumpTo,
+                            onDeleteBookmark = bookmarks::delete,
+                        ),
                 )
             } else {
                 val state by library.state.collectAsState()

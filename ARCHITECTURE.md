@@ -123,6 +123,32 @@ milliseconds.
   published as `PlayerState.error`, and a failure during playback pauses.
 - **`FakePlayer`** is a silent clock used in tests of code above the player.
 
+### Auto-rewind, fade-out and the sleep timer
+
+- **Auto-rewind.** Pausing arms `AutoRewindPolicy` with a monotonic timestamp. On the next
+  resume, if the pause lasted *longer than* `autoRewindThresholdMs`, the position moves back
+  `autoRewindMs` (clamped at 0, and across a file boundary if needed). It is used once, and any
+  explicit position (a seek, a bookmark jump, loading a book, restarting a finished one)
+  disarms it. The values come from `SettingsHolder` (defaults 30 s / 15 s until loaded).
+  A sleep-timer pause is a pause like any other: the rule applies by threshold.
+- **Fade-out.** `Player.fadeOutAndPause` enters `FADING` and `Fader` lowers the engine volume
+  linearly in 100 ms steps over 5 s, then pauses and restores full volume. The position keeps
+  advancing during the fade and the fade never changes it. Pausing, playing (which cancels the
+  fade and keeps playing), loading another book, closing, or the book ending all end the fade
+  and restore the volume. `FADING` also counts as playing for position events and progress saves.
+- **`SleepTimer`** counts down in whole seconds, only while the player is `PLAYING`, and starts
+  the fade when 5 s remain so the sound is gone exactly when the time is up. A timer of 5 s or
+  less fades at once. Cancelling during the fade keeps playing. Leaving the player screen
+  cancels it. It is not saved across restarts.
+
+### Bookmarks
+
+`BookmarkViewModel` follows the book open in the player. "Add bookmark" reads the position at
+the moment of the click (before any asynchronous work) and stores an unlabeled bookmark through
+`BookmarkRepository` (which stamps `updated_at`). The list shows each bookmark's time; clicking
+one seeks there and saves progress; Delete soft-deletes (a tombstone for sync). There is no
+rename yet.
+
 ### Progress
 
 `ProgressRecorder` watches `Player.state` and writes through a `ProgressSink`: at most once
@@ -156,7 +182,9 @@ command for the distro (from `/etc/os-release`), which can be selected and copie
   saved, and the watcher starts on it. "Change folder" does the same later.
 - **DI.** One Koin module (`di/AppModule.kt`, JVM) wires everything; the app scope runs on
   `Dispatchers.Main` and logs uncaught errors.
-- **Not yet.** The library shows no progress bars; covers, bookmarks, chapters and
+- **Settings loading.** `ConfigStore` serializes loads and saves with a mutex, so two startup
+  loads on a first launch cannot invent two device ids.
+- **Not yet.** The library shows no progress bars; covers, chapters, a settings screen and
   background playback after leaving the player screen come later.
 
 ### Logging

@@ -14,10 +14,13 @@ import sap.desktop.playback.PlaybackState
 import sap.desktop.playback.Player
 import sap.desktop.playback.PlayerState
 import sap.desktop.playback.ProgressRecorder
+import sap.desktop.playback.SleepTimer
+import sap.desktop.playback.SleepTimerState
 
 internal data class PlayerUiState(
     val book: Book? = null,
     val playback: PlayerState = PlayerState(),
+    val sleepTimer: SleepTimerState = SleepTimerState.Off,
 ) {
     val isPlaying: Boolean get() = playback.state == PlaybackState.PLAYING
 
@@ -31,13 +34,15 @@ internal class PlayerViewModel(
     private val books: BookRepository,
     private val progress: ProgressRepository,
     private val recorder: ProgressRecorder,
+    private val timer: SleepTimer,
     private val scope: CoroutineScope,
 ) {
     private val book = MutableStateFlow<Book?>(null)
 
     val state: StateFlow<PlayerUiState> =
-        combine(book, player.state) { current, playback -> PlayerUiState(current, playback) }
-            .stateIn(scope, SharingStarted.Eagerly, PlayerUiState())
+        combine(book, player.state, timer.state) { current, playback, sleep ->
+            PlayerUiState(current, playback, sleep)
+        }.stateIn(scope, SharingStarted.Eagerly, PlayerUiState())
 
     /**
      * Opens [bookId] paused at its saved position. A finished book starts over, and is no
@@ -69,9 +74,16 @@ internal class PlayerViewModel(
         scope.launch { recorder.flush() }
     }
 
-    /** Leaves the player screen: playback stops and the position is saved. */
+    fun startSleepTimer(minutes: Int) = timer.start(minutes * MS_PER_MINUTE)
+
+    fun cancelSleepTimer() = timer.cancel()
+
+    /** Leaves the player screen: the timer is cancelled, playback stops and the position saved. */
     fun close() {
+        timer.cancel()
         player.pause()
         scope.launch { recorder.flush() }
     }
 }
+
+private const val MS_PER_MINUTE = 60_000L

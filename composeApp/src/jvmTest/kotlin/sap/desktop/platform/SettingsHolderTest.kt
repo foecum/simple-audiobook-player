@@ -1,0 +1,31 @@
+package sap.desktop.platform
+
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import sap.desktop.FakeConfigStore
+import sap.desktop.playback.AutoRewind
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SettingsHolderTest {
+    @Test
+    fun exposesTheLoadedAutoRewindValues() =
+        runTest(UnconfinedTestDispatcher()) {
+            val config = FakeConfigStore()
+            config.settings =
+                config.settings.copy(autoRewindMs = 3_000, autoRewindThresholdMs = 7_000)
+            assertEquals(
+                AutoRewind(7_000, 3_000),
+                SettingsHolder(config, backgroundScope).autoRewind(),
+            )
+        }
+
+    @Test
+    fun usesDefaultsBeforeTheSettingsHaveLoaded() =
+        runTest {
+            val holder = SettingsHolder(FakeConfigStore(), backgroundScope)
+            assertEquals(AutoRewind.DEFAULT, holder.autoRewind())
+        }
+}

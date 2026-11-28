@@ -14,6 +14,7 @@ class FakeEngine : AudioEngine {
     override val events: Flow<EngineEvent> = flow
 
     val calls = mutableListOf<String>()
+    val volumes = mutableListOf<Int>()
     var lastId = 0L
         private set
 
@@ -35,6 +36,10 @@ class FakeEngine : AudioEngine {
 
     override fun seekTo(timeMs: Long) {
         calls += "seek $timeMs"
+    }
+
+    override fun setVolume(percent: Int) {
+        volumes += percent
     }
 
     override fun stop() {

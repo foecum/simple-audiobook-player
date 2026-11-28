@@ -86,6 +86,10 @@ public class VlcEngine(
         player.controls().setTime(timeMs)
     }
 
+    override fun setVolume(percent: Int) {
+        player.audio().setVolume(percent)
+    }
+
     override fun stop() {
         player.controls().stop()
     }

@@ -14,6 +14,7 @@ import sap.desktop.playback.Player
 import sap.desktop.playback.ProgressRecorder
 import sap.desktop.ui.MissingLibVlcScreen
 import sap.desktop.ui.library.LibraryViewModel
+import sap.desktop.ui.player.BookmarkViewModel
 import sap.desktop.ui.player.PlayerViewModel
 import java.io.IOException
 import java.nio.file.Files
@@ -61,7 +62,11 @@ private fun runApp() {
             },
             title = APP_TITLE,
         ) {
-            App(library = koin.get<LibraryViewModel>(), player = koin.get<PlayerViewModel>())
+            App(
+                library = koin.get<LibraryViewModel>(),
+                player = koin.get<PlayerViewModel>(),
+                bookmarks = koin.get<BookmarkViewModel>(),
+            )
         }
     }
 }

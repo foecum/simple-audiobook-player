@@ -13,6 +13,8 @@ import sap.desktop.platform.RepositoryProgressSink
 import sap.desktop.playback.FakePlayer
 import sap.desktop.playback.PlaybackState
 import sap.desktop.playback.ProgressRecorder
+import sap.desktop.playback.SleepTimer
+import sap.desktop.playback.SleepTimerState
 import sap.desktop.testBook
 import sap.desktop.ui.player.PlayerUiState
 import sap.desktop.ui.player.PlayerViewModel
@@ -34,7 +36,14 @@ class PlayerViewModelTest {
         val sink = RepositoryProgressSink(db.progress, db.books)
         val recorder = ProgressRecorder(player, sink, backgroundScope)
         recorder.start()
-        return PlayerViewModel(player, db.books, db.progress, recorder, backgroundScope)
+        return PlayerViewModel(
+            player,
+            db.books,
+            db.progress,
+            recorder,
+            SleepTimer(player, backgroundScope),
+            backgroundScope,
+        )
     }
 
     private suspend fun PlayerViewModel.await(condition: (PlayerUiState) -> Boolean) =
@@ -157,6 +166,31 @@ class PlayerViewModelTest {
             vm.open("a")
             assertEquals(0, vm.await { it.book != null }.playback.positionMs)
             assertEquals(false, db.books.get("a")?.completed)
+        }
+
+    @Test
+    fun startingTheSleepTimerShowsTheCountdown() =
+        runTest(UnconfinedTestDispatcher()) {
+            db.books.upsert(testBook("a"))
+            val vm = viewModel()
+            vm.open("a")
+            vm.await { it.book != null }
+            vm.startSleepTimer(15)
+            assertEquals(SleepTimerState.Running(15 * 60_000L), vm.state.value.sleepTimer)
+            vm.cancelSleepTimer()
+            assertEquals(SleepTimerState.Off, vm.state.value.sleepTimer)
+        }
+
+    @Test
+    fun leavingTheScreenCancelsTheSleepTimer() =
+        runTest(UnconfinedTestDispatcher()) {
+            db.books.upsert(testBook("a"))
+            val vm = viewModel()
+            vm.open("a")
+            vm.await { it.book != null }
+            vm.startSleepTimer(30)
+            vm.close()
+            assertEquals(SleepTimerState.Off, vm.state.value.sleepTimer)
         }
 
     private companion object {

@@ -62,6 +62,9 @@ public interface AudioEngine : AutoCloseable {
 
     public fun seekTo(timeMs: Long)
 
+    /** Sets the output volume, 100 being normal. Stays in effect across files. */
+    public fun setVolume(percent: Int)
+
     /** Stops and forgets the current file. */
     public fun stop()
 }

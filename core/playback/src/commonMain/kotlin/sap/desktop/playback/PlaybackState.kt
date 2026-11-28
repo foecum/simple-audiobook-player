@@ -17,7 +17,7 @@ public enum class PlaybackState {
             IDLE -> setOf(PLAYING)
             PLAYING -> setOf(PAUSED, FADING, COMPLETED)
             PAUSED -> setOf(PLAYING)
-            FADING -> setOf(PAUSED)
+            FADING -> setOf(PAUSED, PLAYING, COMPLETED)
             COMPLETED -> setOf(PLAYING, IDLE)
         }
 }

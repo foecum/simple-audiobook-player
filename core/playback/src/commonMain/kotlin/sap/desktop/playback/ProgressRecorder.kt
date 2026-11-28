@@ -60,7 +60,7 @@ public class ProgressRecorder(
             storedMs = state.positionMs
         }
         when (state.state) {
-            PlaybackState.PLAYING -> startTicker()
+            PlaybackState.PLAYING, PlaybackState.FADING -> startTicker()
             PlaybackState.COMPLETED -> {
                 stopTicker()
                 save(state)

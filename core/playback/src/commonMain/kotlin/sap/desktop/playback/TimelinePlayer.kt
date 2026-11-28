@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import sap.desktop.model.Book
+import kotlin.time.TimeSource
 
 /**
  * A [Player] that plays a book as one timeline over an [AudioEngine], which plays a single file
@@ -22,6 +23,8 @@ public class TimelinePlayer(
     private val engine: AudioEngine,
     private val source: BookSource,
     scope: CoroutineScope,
+    autoRewind: () -> AutoRewind = { AutoRewind.DEFAULT },
+    timeSource: TimeSource = TimeSource.Monotonic,
 ) : Player {
     private val mutableState = MutableStateFlow(PlayerState())
     override val state: StateFlow<PlayerState> = mutableState.asStateFlow()
@@ -29,6 +32,8 @@ public class TimelinePlayer(
     private var timeline = Timeline(emptyList())
     private var active: Active? = null
     private var loadCount = 0
+    private val rewind = AutoRewindPolicy(timeSource, autoRewind)
+    private val fader = Fader(engine, scope, ::onFadeFinished)
     private val listener: Job =
         scope.launch(start = CoroutineStart.UNDISPATCHED) { engine.events.collect(::onEvent) }
 
@@ -37,6 +42,8 @@ public class TimelinePlayer(
         startMs: Long,
     ) {
         val ticket = ++loadCount
+        fader.cancel()
+        rewind.disarm()
         engine.stop()
         active = null
         timeline = Timeline(emptyList())
@@ -69,10 +76,19 @@ public class TimelinePlayer(
         val current = mutableState.value
         val ready = current.bookId != null && !timeline.isEmpty
         if (!ready || !current.state.canTransitionTo(PlaybackState.PLAYING)) return
-        val from = if (current.state == PlaybackState.COMPLETED) 0 else current.positionMs
+        if (current.state == PlaybackState.FADING) {
+            fader.cancel()
+            mutableState.update { it.copy(state = PlaybackState.PLAYING, error = null) }
+            return
+        }
+        val completed = current.state == PlaybackState.COMPLETED
+        val back = if (current.state == PlaybackState.PAUSED) rewind.takeRewindMs() else 0
+        rewind.disarm()
+        val from = if (completed) 0 else (current.positionMs - back).coerceAtLeast(0)
         val spot = timeline.locate(from)
         val running = active
         if (running != null && running.index == spot.index) {
+            if (back > 0) engine.seekTo(spot.offsetMs)
             engine.resume()
         } else {
             active =
@@ -89,26 +105,47 @@ public class TimelinePlayer(
 
     override fun pause() {
         if (!mutableState.value.state.canTransitionTo(PlaybackState.PAUSED)) return
+        fader.cancel()
         engine.pause()
+        rewind.onPaused()
+        mutableState.update { it.copy(state = PlaybackState.PAUSED) }
+    }
+
+    override fun fadeOutAndPause(durationMs: Long) {
+        if (mutableState.value.state != PlaybackState.PLAYING) return
+        mutableState.update { it.copy(state = PlaybackState.FADING) }
+        fader.start(durationMs)
+    }
+
+    private fun onFadeFinished() {
+        if (mutableState.value.state != PlaybackState.FADING) return
+        engine.pause()
+        fader.cancel()
+        rewind.onPaused()
         mutableState.update { it.copy(state = PlaybackState.PAUSED) }
     }
 
     override fun seekTo(positionMs: Long) {
         if (mutableState.value.bookId == null || timeline.isEmpty) return
         val target = positionMs.coerceIn(0, timeline.totalMs)
+        rewind.disarm()
         val spot = timeline.locate(target)
         val running = active
         when {
             running != null && running.index == spot.index -> engine.seekTo(spot.offsetMs)
-            mutableState.value.state == PlaybackState.PLAYING ->
+            isLive ->
                 active =
                     Active(spot.index, engine.start(timeline.files[spot.index].path, spot.offsetMs))
-            else -> dropEngineFile()
+            else -> {
+                if (running != null) engine.stop()
+                active = null
+            }
         }
         mutableState.update { it.copy(positionMs = target) }
     }
 
     override fun close() {
+        fader.cancel()
         listener.cancel()
         engine.close()
     }
@@ -117,30 +154,37 @@ public class TimelinePlayer(
         val running = active
         if (running == null || event.id != running.id) return
         when (event) {
-            is EngineEvent.TimeChanged -> onTime(running, event.timeMs)
+            is EngineEvent.TimeChanged -> {
+                if (!isLive) return
+                val file = timeline.files[running.index]
+                val position =
+                    timeline.startOf(running.index) + event.timeMs.coerceIn(0, file.durationMs)
+                mutableState.update { it.copy(positionMs = position) }
+            }
             is EngineEvent.Ended -> onEnded(running)
-            is EngineEvent.Failed -> onFailed(running, event.message)
+            is EngineEvent.Failed -> {
+                val name = timeline.files[running.index].path.substringAfterLast('/')
+                Napier.w("Playback of $name failed: ${event.message}")
+                fader.cancel()
+                engine.stop()
+                active = null
+                mutableState.update {
+                    val next = if (isLive) PlaybackState.PAUSED else it.state
+                    it.copy(state = next, error = "Cannot play $name: ${event.message}")
+                }
+            }
         }
     }
 
-    private fun onTime(
-        running: Active,
-        timeMs: Long,
-    ) {
-        if (mutableState.value.state != PlaybackState.PLAYING) return
-        val file = timeline.files[running.index]
-        val position = timeline.startOf(running.index) + timeMs.coerceIn(0, file.durationMs)
-        mutableState.update { it.copy(positionMs = position) }
-    }
-
     private fun onEnded(running: Active) {
-        if (mutableState.value.state != PlaybackState.PLAYING) return
+        if (!isLive) return
         val next = running.index + 1
         if (next < timeline.files.size) {
             active = Active(next, engine.start(timeline.files[next].path, 0))
             mutableState.update { it.copy(positionMs = timeline.startOf(next)) }
         } else {
             active = null
+            fader.cancel()
             mutableState.update {
                 it.copy(
                     state = PlaybackState.COMPLETED,
@@ -150,23 +194,13 @@ public class TimelinePlayer(
         }
     }
 
-    private fun onFailed(
-        running: Active,
-        message: String,
-    ) {
-        val name = timeline.files[running.index].path.substringAfterLast('/')
-        Napier.w("Playback of $name failed: $message")
-        dropEngineFile()
-        mutableState.update {
-            val next = if (it.state == PlaybackState.PLAYING) PlaybackState.PAUSED else it.state
-            it.copy(state = next, error = "Cannot play $name: $message")
-        }
-    }
-
-    private fun dropEngineFile() {
-        if (active != null) engine.stop()
-        active = null
-    }
+    /** True while audio is (or is fading) playing. */
+    private val isLive: Boolean
+        get() =
+            mutableState.value.state.let {
+                it == PlaybackState.PLAYING ||
+                    it == PlaybackState.FADING
+            }
 
     /** The file loaded in the engine and the id its events carry. */
     private class Active(

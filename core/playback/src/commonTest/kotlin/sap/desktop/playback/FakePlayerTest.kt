@@ -151,4 +151,28 @@ class FakePlayerTest {
             assertEquals("b2", player.state.value.bookId)
             assertEquals(0, player.state.value.positionMs)
         }
+
+    @Test
+    fun fadeLeadsToPause() =
+        runTest {
+            val player = player()
+            player.load(book())
+            player.play()
+            player.fadeOutAndPause(1_000)
+            assertEquals(PlaybackState.FADING, player.state.value.state)
+            advanceTimeBy(1_050)
+            assertEquals(PlaybackState.PAUSED, player.state.value.state)
+        }
+
+    @Test
+    fun playingDuringAFadeCancelsIt() =
+        runTest {
+            val player = player()
+            player.load(book())
+            player.play()
+            player.fadeOutAndPause(1_000)
+            player.play()
+            advanceTimeBy(5_000)
+            assertEquals(PlaybackState.PLAYING, player.state.value.state)
+        }
 }

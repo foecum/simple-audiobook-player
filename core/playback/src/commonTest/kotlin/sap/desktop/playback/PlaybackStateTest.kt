@@ -16,7 +16,13 @@ class PlaybackStateTest {
     fun sleepTimerFadesThenPauses() {
         assertTrue(PlaybackState.PLAYING.canTransitionTo(PlaybackState.FADING))
         assertTrue(PlaybackState.FADING.canTransitionTo(PlaybackState.PAUSED))
-        assertFalse(PlaybackState.FADING.canTransitionTo(PlaybackState.PLAYING))
+    }
+
+    @Test
+    fun aFadeCanBeCancelledOrCutShortByTheEndOfTheBook() {
+        assertTrue(PlaybackState.FADING.canTransitionTo(PlaybackState.PLAYING))
+        assertTrue(PlaybackState.FADING.canTransitionTo(PlaybackState.COMPLETED))
+        assertFalse(PlaybackState.FADING.canTransitionTo(PlaybackState.IDLE))
     }
 
     @Test

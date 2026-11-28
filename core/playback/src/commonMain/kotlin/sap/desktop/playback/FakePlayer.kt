@@ -23,6 +23,7 @@ public class FakePlayer(
     override val state: StateFlow<PlayerState> = mutableState.asStateFlow()
 
     private var ticker: Job? = null
+    private var fade: Job? = null
 
     override suspend fun load(
         book: Book,
@@ -41,6 +42,11 @@ public class FakePlayer(
     override fun play() {
         val current = mutableState.value
         if (current.bookId == null || !current.state.canTransitionTo(PlaybackState.PLAYING)) return
+        if (current.state == PlaybackState.FADING) {
+            stopFade()
+            mutableState.update { it.copy(state = PlaybackState.PLAYING) }
+            return
+        }
         val restart = current.state == PlaybackState.COMPLETED
         mutableState.update {
             it.copy(state = PlaybackState.PLAYING, positionMs = if (restart) 0 else it.positionMs)
@@ -54,11 +60,21 @@ public class FakePlayer(
         mutableState.update { it.copy(state = PlaybackState.PAUSED) }
     }
 
+    override fun fadeOutAndPause(durationMs: Long) {
+        if (mutableState.value.state != PlaybackState.PLAYING) return
+        mutableState.update { it.copy(state = PlaybackState.FADING) }
+        fade =
+            scope.launch {
+                delay(durationMs)
+                fade = null
+                stopTicker()
+                mutableState.update { it.copy(state = PlaybackState.PAUSED) }
+            }
+    }
+
     override fun seekTo(positionMs: Long) {
         mutableState.update { current ->
-            if (current.bookId ==
-                null
-            ) {
+            if (current.bookId == null) {
                 current
             } else {
                 current.copy(positionMs = clamp(positionMs, current.durationMs))
@@ -94,20 +110,27 @@ public class FakePlayer(
                 current.copy(positionMs = next)
             }
         }
+        if (!running) stopFade()
         return running
     }
 
     private fun stopTicker() {
         ticker?.cancel()
         ticker = null
+        stopFade()
     }
 
-    private fun clamp(
-        positionMs: Long,
-        durationMs: Long?,
-    ): Long = positionMs.coerceIn(0, durationMs ?: Long.MAX_VALUE)
+    private fun stopFade() {
+        fade?.cancel()
+        fade = null
+    }
 
     public companion object {
         public const val DEFAULT_TICK_MS: Long = 250
     }
 }
+
+private fun clamp(
+    positionMs: Long,
+    durationMs: Long?,
+): Long = positionMs.coerceIn(0, durationMs ?: Long.MAX_VALUE)

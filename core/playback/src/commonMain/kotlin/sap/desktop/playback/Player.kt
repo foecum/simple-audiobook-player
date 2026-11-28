@@ -34,6 +34,16 @@ public interface Player : AutoCloseable {
     /** Pauses playback. Does nothing unless playing. */
     public fun pause()
 
+    /**
+     * Fades the volume to silence over [durationMs], then pauses (the sleep timer's ending).
+     * The state is `FADING` meanwhile; the position keeps moving and is not changed by the fade.
+     * Pausing or playing during the fade ends it. Does nothing unless playing.
+     */
+    public fun fadeOutAndPause(durationMs: Long = DEFAULT_FADE_MS)
+
     /** Moves to [positionMs], clamped to the book. Keeps the current play/pause state. */
     public fun seekTo(positionMs: Long)
 }
+
+/** Length of the sleep timer's fade-out (AGENTS.md §7). */
+public const val DEFAULT_FADE_MS: Long = 5_000

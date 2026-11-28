@@ -20,15 +20,18 @@ import sap.desktop.platform.JsonConfigStore
 import sap.desktop.platform.LibraryBookSource
 import sap.desktop.platform.LibraryStatusSource
 import sap.desktop.platform.RepositoryProgressSink
+import sap.desktop.platform.SettingsHolder
 import sap.desktop.platform.SwingFolderPicker
 import sap.desktop.platform.WatcherStatusSource
 import sap.desktop.playback.BookSource
 import sap.desktop.playback.Player
 import sap.desktop.playback.ProgressRecorder
 import sap.desktop.playback.ProgressSink
+import sap.desktop.playback.SleepTimer
 import sap.desktop.playback.TimelinePlayer
 import sap.desktop.playback.VlcEngine
 import sap.desktop.ui.library.LibraryViewModel
+import sap.desktop.ui.player.BookmarkViewModel
 import sap.desktop.ui.player.PlayerViewModel
 
 private const val SETTINGS_FILE = "settings.json"
@@ -50,14 +53,20 @@ internal val appModule =
         single { DatabaseFactory.open(AppPaths.dataDir().resolve(DatabaseFile.NAME)) }
         single { get<AppDatabase>().books }
         single { get<AppDatabase>().progress }
+        single { get<AppDatabase>().bookmarks }
         single<ConfigStore> { JsonConfigStore(AppPaths.configDir().resolve(SETTINGS_FILE)) }
         single<FolderPicker> { SwingFolderPicker() }
         single { LibraryService(LibraryScanner(), get()) }
         single<LibraryStatusSource> { WatcherStatusSource(LibraryWatcher(get<LibraryService>())) }
         single<BookSource> { LibraryBookSource(get(), BookFiles()) }
-        single<Player> { TimelinePlayer(VlcEngine("--no-video"), get(), get()) }
+        single { SettingsHolder(get(), get()) }
+        single<Player> {
+            TimelinePlayer(VlcEngine("--no-video"), get(), get(), get<SettingsHolder>()::autoRewind)
+        }
+        single { SleepTimer(get(), get()) }
         single<ProgressSink> { RepositoryProgressSink(get(), get()) }
         single { ProgressRecorder(get(), get(), get()) }
         single { LibraryViewModel(get(), get(), get(), get(), get()) }
-        single { PlayerViewModel(get(), get(), get(), get(), get()) }
+        single { PlayerViewModel(get(), get(), get(), get(), get(), get()) }
+        single { BookmarkViewModel(get(), get(), get(), get()) }
     }

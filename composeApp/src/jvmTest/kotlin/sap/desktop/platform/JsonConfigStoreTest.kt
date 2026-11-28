@@ -1,6 +1,8 @@
 package sap.desktop.platform
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import sap.desktop.database.Clock
 import sap.desktop.model.Theme
@@ -66,6 +68,17 @@ class JsonConfigStoreTest {
         assertNull(settings.libraryRootPath)
         assertEquals("{ not json", Files.readString(file.resolveSibling("settings.json.corrupt")))
         assertTrue(Files.readString(file).contains("deviceId"))
+    }
+
+    @Test
+    fun simultaneousFirstLoadsAgreeOnTheDeviceId() {
+        val shared = store()
+        val ids =
+            runBlocking {
+                List(8) { async(Dispatchers.Default) { shared.load().deviceId } }.awaitAll()
+            }
+        assertEquals(1, ids.toSet().size)
+        assertEquals(ids.first(), runBlocking { store().load().deviceId })
     }
 
     private companion object {

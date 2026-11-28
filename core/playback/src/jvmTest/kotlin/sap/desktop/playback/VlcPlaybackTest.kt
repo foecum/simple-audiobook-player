@@ -133,6 +133,29 @@ class VlcPlaybackTest {
             assertTrue(state.positionMs in 6_001..9_999, "was ${state.positionMs}")
         }
 
+    @Test
+    fun fadeOutPausesAndPlaybackCanResume() =
+        runBlocking {
+            val player = startPlayer(listOf(silence("1.wav", 20)))
+            withContext(dispatcher) {
+                player.load(book(20_000))
+                player.play()
+            }
+            player.await { it.positionMs > 0 }
+            withContext(dispatcher) { player.fadeOutAndPause(1_000) }
+            assertEquals(PlaybackState.FADING, player.state.value.state)
+            val paused = player.await { it.state == PlaybackState.PAUSED }
+            kotlinx.coroutines.delay(SETTLE_MS)
+            assertEquals(paused.positionMs, player.state.value.positionMs)
+            withContext(dispatcher) { player.play() }
+            val resumed =
+                player.await {
+                    it.state == PlaybackState.PLAYING &&
+                        it.positionMs > paused.positionMs
+                }
+            assertTrue(resumed.positionMs > paused.positionMs)
+        }
+
     private companion object {
         const val SAMPLE_RATE = 8_000
         const val WAV_HEADER = 44

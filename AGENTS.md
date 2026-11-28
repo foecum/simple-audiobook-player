@@ -289,6 +289,8 @@ selected in settings.
 IDLE ──play──▶ PLAYING ──pause──▶ PAUSED ──play──▶ PLAYING
                   │                  │
                   ├──sleep timer────▶ FADING ──▶ PAUSED (auto-rewind armed)
+                  │                     ├──cancel timer──▶ PLAYING
+                  │                     └──end of book───▶ COMPLETED
                   ├──end of chapter─▶ PAUSED (if stop-at-chapter enabled)
                   └──end of book───▶ COMPLETED
 ```
@@ -388,7 +390,7 @@ Build in this order unless told otherwise. Tick a box only when the task meets �
 - [x] 4. Minimal Compose app: library list → open book → player screen with play/pause,
       wired to a `Player` interface with a fake implementation.
 - [x] 5. `core/playback` VLCJ implementation; position callbacks; progress debounce.
-- [ ] 6. Auto-rewind, sleep timer, bookmarks (DB + UI).
+- [x] 6. Auto-rewind, sleep timer, bookmarks (DB + UI).
 - [ ] 7. Chapters (VLCJ chapter enumeration + UI).
 - [ ] 8. Speed control, volume boost, skip silence (skip-silence last; may ship as
       "best effort" with a documented limitation).

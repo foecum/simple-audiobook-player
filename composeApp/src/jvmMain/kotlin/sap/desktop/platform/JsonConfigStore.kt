@@ -3,6 +3,8 @@ package sap.desktop.platform
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -27,16 +29,22 @@ internal class JsonConfigStore(
 ) : ConfigStore {
     private val json = Json { prettyPrint = true }
 
+    // Two first-launch loads must not each invent a device id.
+    private val lock = Mutex()
+
     override suspend fun load(): Settings =
-        withContext(io) {
-            if (Files.exists(file)) {
-                readOrNull() ?: freshDefaults()
-            } else {
-                freshDefaults()
+        lock.withLock {
+            withContext(io) {
+                if (Files.exists(file)) {
+                    readOrNull() ?: freshDefaults()
+                } else {
+                    freshDefaults()
+                }
             }
         }
 
-    override suspend fun save(settings: Settings): Unit = withContext(io) { write(settings) }
+    override suspend fun save(settings: Settings): Unit =
+        lock.withLock { withContext(io) { write(settings) } }
 
     private fun readOrNull(): Settings? =
         try {
