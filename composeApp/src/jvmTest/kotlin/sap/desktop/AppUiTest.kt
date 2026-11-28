@@ -20,15 +20,9 @@ import kotlinx.coroutines.runBlocking
 import sap.desktop.database.AppDatabase
 import sap.desktop.database.Clock
 import sap.desktop.database.DatabaseFactory
-import sap.desktop.platform.RepositoryProgressSink
 import sap.desktop.playback.FakePlayer
 import sap.desktop.playback.Player
 import sap.desktop.playback.PlayerState
-import sap.desktop.playback.ProgressRecorder
-import sap.desktop.playback.SleepTimer
-import sap.desktop.ui.library.LibraryViewModel
-import sap.desktop.ui.player.BookmarkViewModel
-import sap.desktop.ui.player.PlayerViewModel
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -45,27 +39,17 @@ class AppUiTest {
         db.close()
     }
 
-    private fun viewModels(
+    private fun models(
         root: String?,
         player: Player = FakePlayer(scope),
-    ): Triple<LibraryViewModel, PlayerViewModel, BookmarkViewModel> {
-        val library =
-            LibraryViewModel(db.books, FakeConfigStore(root), picker, FakeStatusSource(), scope)
-        val recorder =
-            ProgressRecorder(player, RepositoryProgressSink(db.progress, db.books), scope)
-        recorder.start()
-        val timer = SleepTimer(player, scope)
-        return Triple(
-            library,
-            PlayerViewModel(player, db.books, db.progress, recorder, timer, scope),
-            BookmarkViewModel(db.bookmarks, player, recorder, scope),
-        )
-    }
+    ) = AppModels(db, scope, root, player, picker = picker)
 
     /** A player whose book cannot be loaded. */
     private class BrokenPlayer : Player {
         private val mutable = MutableStateFlow(PlayerState())
         override val state: StateFlow<PlayerState> = mutable
+        override val chapters: StateFlow<List<sap.desktop.model.Chapter>> =
+            MutableStateFlow(emptyList())
 
         override suspend fun load(
             book: sap.desktop.model.Book,
@@ -88,8 +72,8 @@ class AppUiTest {
     @Test
     fun firstLaunchAsksForALibraryFolder() =
         runComposeUiTest {
-            val (library, player, bookmarks) = viewModels(root = null)
-            setContent { App(library, player, bookmarks) }
+            val app = models(root = null)
+            setContent { app.Content() }
             waitUntilExactlyOneExists(
                 androidx.compose.ui.test
                     .hasTestTag("chooseFolder"),
@@ -103,8 +87,8 @@ class AppUiTest {
                 db.books.upsert(testBook("a", title = "Alpha"))
                 db.books.upsert(testBook("b", title = "Beta"))
             }
-            val (library, player, bookmarks) = viewModels(root = "/lib")
-            setContent { App(library, player, bookmarks) }
+            val app = models(root = "/lib")
+            setContent { app.Content() }
             waitUntilExactlyOneExists(
                 androidx.compose.ui.test
                     .hasTestTag("book-a"),
@@ -117,8 +101,8 @@ class AppUiTest {
     @Test
     fun emptyLibraryShowsAMessage() =
         runComposeUiTest {
-            val (library, player, bookmarks) = viewModels(root = "/lib")
-            setContent { App(library, player, bookmarks) }
+            val app = models(root = "/lib")
+            setContent { app.Content() }
             waitUntilExactlyOneExists(
                 androidx.compose.ui.test
                     .hasTestTag("emptyLibrary"),
@@ -129,8 +113,8 @@ class AppUiTest {
     fun openingABookAndTogglingPlayPause() =
         runComposeUiTest {
             runBlocking { db.books.upsert(testBook("a", title = "Alpha", author = "Ann")) }
-            val (library, player, bookmarks) = viewModels(root = "/lib")
-            setContent { App(library, player, bookmarks) }
+            val app = models(root = "/lib")
+            setContent { app.Content() }
             waitUntilExactlyOneExists(
                 androidx.compose.ui.test
                     .hasTestTag("book-a"),
@@ -143,7 +127,7 @@ class AppUiTest {
             onNodeWithTag("title").assertTextEquals("Alpha")
             onNodeWithTag("playPause").assertTextEquals("Play")
             onNodeWithTag("playPause").performClick()
-            waitUntil {
+            waitUntil(timeoutMillis = WAIT_MS) {
                 runCatching {
                     onNodeWithTag(
                         "playPause",
@@ -151,7 +135,7 @@ class AppUiTest {
                 }.isSuccess
             }
             onNodeWithTag("playPause").performClick()
-            waitUntil {
+            waitUntil(timeoutMillis = WAIT_MS) {
                 runCatching {
                     onNodeWithTag(
                         "playPause",
@@ -164,8 +148,8 @@ class AppUiTest {
     fun backReturnsToTheLibrary() =
         runComposeUiTest {
             runBlocking { db.books.upsert(testBook("a", title = "Alpha")) }
-            val (library, player, bookmarks) = viewModels(root = "/lib")
-            setContent { App(library, player, bookmarks) }
+            val app = models(root = "/lib")
+            setContent { app.Content() }
             waitUntilExactlyOneExists(
                 androidx.compose.ui.test
                     .hasTestTag("book-a"),
@@ -186,33 +170,33 @@ class AppUiTest {
     fun anUnplayableBookShowsWhyAndCannotBePlayed() =
         runComposeUiTest {
             runBlocking { db.books.upsert(testBook("a", title = "Alpha")) }
-            val (library, player, bookmarks) = viewModels(root = "/lib", player = BrokenPlayer())
-            setContent { App(library, player, bookmarks) }
-            waitUntilExactlyOneExists(hasTestTag("book-a"))
+            val app = models(root = "/lib", player = BrokenPlayer())
+            setContent { app.Content() }
+            waitUntilExactlyOneExists(hasTestTag("book-a"), timeoutMillis = WAIT_MS)
             onNodeWithTag("book-a").performClick()
-            waitUntilExactlyOneExists(hasTestTag("playerError"))
+            waitUntilExactlyOneExists(hasTestTag("playerError"), timeoutMillis = WAIT_MS)
             onNodeWithTag("playerError").assertTextEquals("The book is not at /gone.")
             onNodeWithTag("playPause").assertIsNotEnabled()
         }
 
     private fun androidx.compose.ui.test.ComposeUiTest.openBook() {
-        waitUntilExactlyOneExists(hasTestTag("book-a"))
+        waitUntilExactlyOneExists(hasTestTag("book-a"), timeoutMillis = WAIT_MS)
         onNodeWithTag("book-a").performClick()
-        waitUntilExactlyOneExists(hasTestTag("title"))
+        waitUntilExactlyOneExists(hasTestTag("title"), timeoutMillis = WAIT_MS)
     }
 
     @Test
     fun bookmarkCanBeCreatedJumpedToAndDeleted() =
         runComposeUiTest {
             runBlocking { db.books.upsert(testBook("a", title = "Alpha")) }
-            val (library, player, bookmarks) = viewModels(root = "/lib")
-            setContent { App(library, player, bookmarks) }
+            val app = models(root = "/lib")
+            setContent { app.Content() }
             openBook()
             onNodeWithTag("addBookmark").performClick()
             val created = runBlocking { awaitBookmark() }
-            waitUntilExactlyOneExists(hasTestTag("bookmark-${created.id}"))
+            waitUntilExactlyOneExists(hasTestTag("bookmark-${created.id}"), timeoutMillis = WAIT_MS)
             onNodeWithTag("deleteBookmark-${created.id}").performClick()
-            waitUntil {
+            waitUntil(timeoutMillis = WAIT_MS) {
                 onAllNodes(
                     hasTestTag("bookmark-${created.id}"),
                 ).fetchSemanticsNodes().isEmpty()
@@ -232,15 +216,17 @@ class AppUiTest {
     fun sleepTimerCanBeSetAndCancelled() =
         runComposeUiTest {
             runBlocking { db.books.upsert(testBook("a", title = "Alpha")) }
-            val (library, player, bookmarks) = viewModels(root = "/lib")
-            setContent { App(library, player, bookmarks) }
+            val app = models(root = "/lib")
+            setContent { app.Content() }
             openBook()
             onNodeWithTag("sleepTimer").performClick()
             onNodeWithTag("sleepOption-15").performClick()
-            waitUntilExactlyOneExists(hasTestTag("sleepStatus"))
+            waitUntilExactlyOneExists(hasTestTag("sleepStatus"), timeoutMillis = WAIT_MS)
             onNodeWithTag("sleepStatus").assertTextEquals("Sleep in 15:00")
             onNodeWithTag("sleepCancel").performClick()
-            waitUntil { onAllNodes(hasTestTag("sleepStatus")).fetchSemanticsNodes().isEmpty() }
+            waitUntil(timeoutMillis = WAIT_MS) {
+                onAllNodes(hasTestTag("sleepStatus")).fetchSemanticsNodes().isEmpty()
+            }
         }
 
     private companion object {

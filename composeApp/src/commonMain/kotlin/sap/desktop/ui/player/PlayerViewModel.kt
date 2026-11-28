@@ -76,6 +76,8 @@ internal class PlayerViewModel(
 
     fun startSleepTimer(minutes: Int) = timer.start(minutes * MS_PER_MINUTE)
 
+    fun startSleepTimerAtChapterEnd() = timer.startAtChapterEnd()
+
     fun cancelSleepTimer() = timer.cancel()
 
     /** Leaves the player screen: the timer is cancelled, playback stops and the position saved. */

@@ -391,7 +391,7 @@ Build in this order unless told otherwise. Tick a box only when the task meets Â
       wired to a `Player` interface with a fake implementation.
 - [x] 5. `core/playback` VLCJ implementation; position callbacks; progress debounce.
 - [x] 6. Auto-rewind, sleep timer, bookmarks (DB + UI).
-- [ ] 7. Chapters (VLCJ chapter enumeration + UI).
+- [x] 7. Chapters (VLCJ chapter enumeration + UI).
 - [ ] 8. Speed control, volume boost, skip silence (skip-silence last; may ship as
       "best effort" with a documented limitation).
 - [ ] 9. `core/sync` engine + `sync-file` backend + UI settings for choosing sync folder.

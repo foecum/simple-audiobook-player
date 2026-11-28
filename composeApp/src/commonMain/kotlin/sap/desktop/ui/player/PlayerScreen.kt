@@ -16,6 +16,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,8 +37,10 @@ import sap.desktop.ui.formatTime
 @Composable
 internal fun PlayerScreen(
     state: PlayerUiState,
+    chapters: ChapterUiState,
     bookmarks: List<Bookmark>,
     actions: PlayerActions,
+    chapterActions: ChapterActions,
 ) {
     val book = state.book
     Column(
@@ -54,17 +58,23 @@ internal fun PlayerScreen(
             modifier = Modifier.testTag("title"),
         )
         book.author?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
-        Transport(state, actions)
-        SleepTimerSection(state.sleepTimer, actions)
+        if (chapters.hasChapters) ChapterLine(chapters)
+        Transport(state, chapters, actions, chapterActions)
+        SleepTimerSection(state.sleepTimer, chapters.hasChapters, actions, chapterActions)
+        if (chapters.hasChapters) {
+            StopAtChapterEndSwitch(chapters.stopAtChapterEnd, chapterActions.onStopAtChapterEnd)
+        }
         HorizontalDivider()
-        BookmarkSection(bookmarks, actions)
+        ListTabs(chapters, bookmarks, actions, chapterActions)
     }
 }
 
 @Composable
 private fun Transport(
     state: PlayerUiState,
+    chapters: ChapterUiState,
     actions: PlayerActions,
+    chapterActions: ChapterActions,
 ) {
     val duration = state.playback.durationMs
     Slider(
@@ -86,7 +96,19 @@ private fun Transport(
         Text(formatTime(state.playback.positionMs), modifier = Modifier.testTag("position"))
         Text(duration?.let { formatTime(it) } ?: "")
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (chapters.hasChapters) {
+            OutlinedButton(
+                onClick = chapterActions.onPrevious,
+                modifier = Modifier.testTag("previousChapter"),
+            ) {
+                Text("⏮ Chapter")
+            }
+        }
         Button(
             onClick = actions.onTogglePlay,
             enabled = state.canPlay,
@@ -99,13 +121,24 @@ private fun Transport(
                 }
             Text(if (playing) "Pause" else "Play")
         }
+        if (chapters.hasChapters) {
+            OutlinedButton(
+                onClick = chapterActions.onNext,
+                enabled = chapters.currentIndex < chapters.chapters.lastIndex,
+                modifier = Modifier.testTag("nextChapter"),
+            ) {
+                Text("Chapter ⏭")
+            }
+        }
     }
 }
 
 @Composable
 private fun SleepTimerSection(
     timer: SleepTimerState,
+    hasChapters: Boolean,
     actions: PlayerActions,
+    chapterActions: ChapterActions,
 ) {
     Row(
         Modifier.fillMaxWidth(),
@@ -127,6 +160,16 @@ private fun SleepTimerSection(
                     modifier = Modifier.testTag("sleepOption-$minutes"),
                 )
             }
+            if (hasChapters) {
+                DropdownMenuItem(
+                    text = { Text("End of chapter") },
+                    onClick = {
+                        menuOpen = false
+                        chapterActions.onSleepAtChapterEnd()
+                    },
+                    modifier = Modifier.testTag("sleepOption-chapter"),
+                )
+            }
         }
         if (timer != SleepTimerState.Off) {
             Text(sleepText(timer), modifier = Modifier.testTag("sleepStatus"))
@@ -143,9 +186,47 @@ private fun SleepTimerSection(
 private fun sleepText(timer: SleepTimerState): String =
     when (timer) {
         SleepTimerState.Off -> ""
-        is SleepTimerState.Running -> "Sleep in ${formatTime(timer.remainingMs)}"
+        is SleepTimerState.Running ->
+            if (timer.atChapterEnd) {
+                "Sleep at end of chapter (${formatTime(timer.remainingMs)})"
+            } else {
+                "Sleep in ${formatTime(timer.remainingMs)}"
+            }
         SleepTimerState.Fading -> "Fading out…"
     }
+
+@Composable
+private fun ListTabs(
+    chapters: ChapterUiState,
+    bookmarks: List<Bookmark>,
+    actions: PlayerActions,
+    chapterActions: ChapterActions,
+) {
+    var tab by remember { mutableStateOf(if (chapters.hasChapters) 0 else 1) }
+    if (chapters.hasChapters) {
+        TabRow(selectedTabIndex = tab) {
+            Tab(
+                selected = tab == 0,
+                onClick = { tab = 0 },
+                modifier = Modifier.testTag("chaptersTab"),
+            ) {
+                Text("Chapters", modifier = Modifier.padding(12.dp))
+            }
+            Tab(
+                selected = tab == 1,
+                onClick = { tab = 1 },
+                modifier = Modifier.testTag("bookmarksTab"),
+            ) {
+                Text("Bookmarks", modifier = Modifier.padding(12.dp))
+            }
+        }
+    }
+    if (chapters.hasChapters && tab == 0) {
+        ChapterList(chapters, chapterActions.onJumpTo)
+    } else {
+        BookmarkSection(bookmarks, actions)
+    }
+}
 
 @Composable
 private fun BookmarkSection(

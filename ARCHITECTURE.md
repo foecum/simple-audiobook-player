@@ -141,6 +141,38 @@ milliseconds.
   less fades at once. Cancelling during the fade keeps playing. Leaving the player screen
   cancels it. It is not saved across restarts.
 
+### Chapters
+
+`Player.chapters` is the loaded book's chapter list in book-wide milliseconds (the model's
+`Chapter`: book id, optional title, start). It is derived each time a book loads; nothing is
+stored in the `chapter` table yet.
+
+- **Every file is a chapter**, titled by its title tag (`AudioFile.title`, from `BookFiles`); the
+  UI calls an untitled one "Chapter N". The list is available as soon as `load` returns.
+- **Embedded chapters.** Files in container formats that can carry them (`.m4b`, `.m4a`, `.mp4`,
+  `.mka`) are then probed through `ChapterProbe`. A file that reports two or more chapters is
+  replaced by them (offset by the file's start; a late first marker gets a leading entry so the
+  file stays covered) and the list is republished. A probe for a book that has since been replaced
+  is cancelled. `VlcChapterProbe` plays the file on a private VLC player using the `dummy` audio
+  output (LibVLC 3 only lists chapters for a player that has opened the file), polls for the list,
+  stops, and gives up after 4 s.
+- **Navigation** is pure logic in `ChapterNavigation`: next goes to the following chapter;
+  previous restarts the chapter when more than 3 s into it, otherwise goes to the one before.
+  Jumping seeks and saves progress, like a bookmark jump.
+- **Stop at chapter end** (`Settings.stopAtChapterEnd`, read through `PlaybackSettings`): playing
+  across a chapter start pauses exactly there (the engine is seeked to the boundary first), with
+  the position on the new chapter's start, so resuming plays the next chapter and the stop does
+  not repeat. A file end always ends a chapter, so it pauses there too. No auto-rewind is armed
+  by this pause. The last chapter still ends in `COMPLETED`. The switch is on the player screen
+  and saved immediately (with a fresh `updatedAt`); the settings screen comes later.
+- **Sleep timer, end of chapter.** `SleepTimer.startAtChapterEnd` counts the book time left in the
+  current chapter and fades so the sound is gone at the boundary; it follows seeks. Fixed timers
+  and this one wait out their last step exactly, so the fade ends at the chosen moment, not up to
+  a second late. (It is book time: speed control will have to divide by speed.)
+- **Screen.** With two or more chapters the player shows "Chapter N of M · title", previous/next
+  buttons, the stop switch, the "End of chapter" timer option and a Chapters tab beside
+  Bookmarks. A single-chapter book shows none of these.
+
 ### Bookmarks
 
 `BookmarkViewModel` follows the book open in the player. "Add bookmark" reads the position at
@@ -184,7 +216,7 @@ command for the distro (from `/etc/os-release`), which can be selected and copie
   `Dispatchers.Main` and logs uncaught errors.
 - **Settings loading.** `ConfigStore` serializes loads and saves with a mutex, so two startup
   loads on a first launch cannot invent two device ids.
-- **Not yet.** The library shows no progress bars; covers, chapters, a settings screen and
+- **Not yet.** The library shows no progress bars; covers, a settings screen and
   background playback after leaving the player screen come later.
 
 ### Logging

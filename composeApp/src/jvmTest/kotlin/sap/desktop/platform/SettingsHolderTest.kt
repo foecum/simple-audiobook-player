@@ -4,6 +4,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import sap.desktop.FakeConfigStore
+import sap.desktop.database.Clock
 import sap.desktop.playback.AutoRewind
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,5 +28,26 @@ class SettingsHolderTest {
         runTest {
             val holder = SettingsHolder(FakeConfigStore(), backgroundScope)
             assertEquals(AutoRewind.DEFAULT, holder.autoRewind())
+        }
+
+    @Test
+    fun stopAtChapterEndStartsFromTheSavedSetting() =
+        runTest(UnconfinedTestDispatcher()) {
+            val config = FakeConfigStore()
+            config.settings = config.settings.copy(stopAtChapterEnd = true)
+            val holder = SettingsHolder(config, backgroundScope)
+            assertEquals(true, holder.stopAtChapterEnd())
+            assertEquals(true, holder.stopAtChapterEndFlow.value)
+        }
+
+    @Test
+    fun changingStopAtChapterEndTakesEffectAtOnceAndIsSaved() =
+        runTest(UnconfinedTestDispatcher()) {
+            val config = FakeConfigStore()
+            val holder = SettingsHolder(config, backgroundScope, Clock { 99L })
+            holder.setStopAtChapterEnd(true)
+            assertEquals(true, holder.stopAtChapterEnd())
+            assertEquals(true, config.settings.stopAtChapterEnd)
+            assertEquals(99L, config.settings.updatedAt)
         }
 }

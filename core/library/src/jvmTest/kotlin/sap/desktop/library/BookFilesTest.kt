@@ -31,6 +31,14 @@ class BookFilesTest {
         }
 
     @Test
+    fun filesCarryTheirTitleTag() =
+        runTest {
+            AudioFixtures.mp3(root.resolve("B/1.mp3"), tags = Tags(title = "Prologue"))
+            AudioFixtures.mp3(root.resolve("B/2.mp3"))
+            assertEquals(listOf("Prologue", null), files.resolve(root, "B").map { it.title })
+        }
+
+    @Test
     fun singleFileBookIsThatFile() =
         runTest {
             AudioFixtures.mp3(root.resolve("Single.mp3"))

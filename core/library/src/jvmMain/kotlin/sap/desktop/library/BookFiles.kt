@@ -11,6 +11,8 @@ import java.nio.file.Path
 public data class BookFile(
     val path: Path,
     val durationMs: Long,
+    /** The file's title tag, if it has one. */
+    val title: String? = null,
 )
 
 /** The book's files cannot be found or read. The message is fit to show the user. */
@@ -68,7 +70,7 @@ public class BookFiles(
 
     private fun readOrNull(path: Path): BookFile? =
         try {
-            BookFile(path, TagReader.read(path).durationMs)
+            TagReader.read(path).let { BookFile(path, it.durationMs, it.title) }
         } catch (e: UnreadableAudioException) {
             Napier.w("Skipping unreadable audio file $path", e)
             null

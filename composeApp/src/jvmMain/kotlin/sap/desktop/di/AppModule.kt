@@ -24,14 +24,18 @@ import sap.desktop.platform.SettingsHolder
 import sap.desktop.platform.SwingFolderPicker
 import sap.desktop.platform.WatcherStatusSource
 import sap.desktop.playback.BookSource
+import sap.desktop.playback.ChapterProbe
+import sap.desktop.playback.PlaybackSettings
 import sap.desktop.playback.Player
 import sap.desktop.playback.ProgressRecorder
 import sap.desktop.playback.ProgressSink
 import sap.desktop.playback.SleepTimer
 import sap.desktop.playback.TimelinePlayer
+import sap.desktop.playback.VlcChapterProbe
 import sap.desktop.playback.VlcEngine
 import sap.desktop.ui.library.LibraryViewModel
 import sap.desktop.ui.player.BookmarkViewModel
+import sap.desktop.ui.player.ChapterViewModel
 import sap.desktop.ui.player.PlayerViewModel
 
 private const val SETTINGS_FILE = "settings.json"
@@ -60,8 +64,16 @@ internal val appModule =
         single<LibraryStatusSource> { WatcherStatusSource(LibraryWatcher(get<LibraryService>())) }
         single<BookSource> { LibraryBookSource(get(), BookFiles()) }
         single { SettingsHolder(get(), get()) }
+        single<ChapterProbe> { VlcChapterProbe() }
         single<Player> {
-            TimelinePlayer(VlcEngine("--no-video"), get(), get(), get<SettingsHolder>()::autoRewind)
+            val settings = get<SettingsHolder>()
+            TimelinePlayer(
+                engine = VlcEngine("--no-video"),
+                source = get(),
+                scope = get(),
+                settings = PlaybackSettings(settings::autoRewind, settings::stopAtChapterEnd),
+                chapterProbe = get(),
+            )
         }
         single { SleepTimer(get(), get()) }
         single<ProgressSink> { RepositoryProgressSink(get(), get()) }
@@ -69,4 +81,5 @@ internal val appModule =
         single { LibraryViewModel(get(), get(), get(), get(), get()) }
         single { PlayerViewModel(get(), get(), get(), get(), get(), get()) }
         single { BookmarkViewModel(get(), get(), get(), get()) }
+        single { ChapterViewModel(get(), get(), get(), get()) }
     }

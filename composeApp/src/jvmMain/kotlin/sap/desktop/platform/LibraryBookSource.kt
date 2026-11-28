@@ -19,7 +19,7 @@ internal class LibraryBookSource(
                 ?: throw BookUnavailableException("No library folder is chosen.")
         try {
             return files.resolve(Paths.get(root), book.folderPath).map {
-                AudioFile(it.path.toString(), it.durationMs)
+                AudioFile(it.path.toString(), it.durationMs, it.title)
             }
         } catch (e: BookFilesException) {
             throw BookUnavailableException(e.message.orEmpty(), e)

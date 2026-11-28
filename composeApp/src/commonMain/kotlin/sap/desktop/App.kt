@@ -11,6 +11,8 @@ import androidx.compose.runtime.setValue
 import sap.desktop.ui.library.LibraryScreen
 import sap.desktop.ui.library.LibraryViewModel
 import sap.desktop.ui.player.BookmarkViewModel
+import sap.desktop.ui.player.ChapterActions
+import sap.desktop.ui.player.ChapterViewModel
 import sap.desktop.ui.player.PlayerActions
 import sap.desktop.ui.player.PlayerScreen
 import sap.desktop.ui.player.PlayerViewModel
@@ -22,6 +24,7 @@ internal fun App(
     library: LibraryViewModel,
     player: PlayerViewModel,
     bookmarks: BookmarkViewModel,
+    chapters: ChapterViewModel,
 ) {
     var playerOpen by remember { mutableStateOf(false) }
     MaterialTheme {
@@ -29,8 +32,10 @@ internal fun App(
             if (playerOpen) {
                 val state by player.state.collectAsState()
                 val bookmarkList by bookmarks.state.collectAsState()
+                val chapterState by chapters.state.collectAsState()
                 PlayerScreen(
                     state = state,
+                    chapters = chapterState,
                     bookmarks = bookmarkList,
                     actions =
                         PlayerActions(
@@ -46,6 +51,14 @@ internal fun App(
                             onAddBookmark = bookmarks::add,
                             onJumpToBookmark = bookmarks::jumpTo,
                             onDeleteBookmark = bookmarks::delete,
+                        ),
+                    chapterActions =
+                        ChapterActions(
+                            onPrevious = chapters::previous,
+                            onNext = chapters::next,
+                            onJumpTo = chapters::jumpTo,
+                            onStopAtChapterEnd = chapters::setStopAtChapterEnd,
+                            onSleepAtChapterEnd = player::startSleepTimerAtChapterEnd,
                         ),
                 )
             } else {

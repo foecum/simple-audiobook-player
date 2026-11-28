@@ -39,3 +39,9 @@ internal class AutoRewindPolicy(
         return if (mark.elapsedNow().inWholeMilliseconds > rule.thresholdMs) rule.rewindMs else 0
     }
 }
+
+/** The user settings the player consults while playing. Read fresh each time they matter. */
+public class PlaybackSettings(
+    public val autoRewind: () -> AutoRewind = { AutoRewind.DEFAULT },
+    public val stopAtChapterEnd: () -> Boolean = { false },
+)

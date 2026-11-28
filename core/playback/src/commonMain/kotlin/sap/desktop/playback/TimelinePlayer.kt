@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import sap.desktop.model.Book
+import sap.desktop.model.Chapter
 import kotlin.time.TimeSource
 
 /**
@@ -19,12 +20,14 @@ import kotlin.time.TimeSource
  *
  * Not thread-safe: call it, and collect [scope], on one thread (the UI thread).
  */
+@Suppress("TooManyFunctions") // The one place that drives the engine; helpers are extracted.
 public class TimelinePlayer(
     private val engine: AudioEngine,
     private val source: BookSource,
     scope: CoroutineScope,
-    autoRewind: () -> AutoRewind = { AutoRewind.DEFAULT },
+    private val settings: PlaybackSettings = PlaybackSettings(),
     timeSource: TimeSource = TimeSource.Monotonic,
+    chapterProbe: ChapterProbe = ChapterProbe.None,
 ) : Player {
     private val mutableState = MutableStateFlow(PlayerState())
     override val state: StateFlow<PlayerState> = mutableState.asStateFlow()
@@ -32,7 +35,10 @@ public class TimelinePlayer(
     private var timeline = Timeline(emptyList())
     private var active: Active? = null
     private var loadCount = 0
-    private val rewind = AutoRewindPolicy(timeSource, autoRewind)
+    private var lastStop: Long? = null
+    private val chapterLoader = ChapterLoader(scope, chapterProbe)
+    override val chapters: StateFlow<List<Chapter>> = chapterLoader.chapters
+    private val rewind = AutoRewindPolicy(timeSource, settings.autoRewind)
     private val fader = Fader(engine, scope, ::onFadeFinished)
     private val listener: Job =
         scope.launch(start = CoroutineStart.UNDISPATCHED) { engine.events.collect(::onEvent) }
@@ -46,6 +52,8 @@ public class TimelinePlayer(
         rewind.disarm()
         engine.stop()
         active = null
+        lastStop = null
+        chapterLoader.clear()
         timeline = Timeline(emptyList())
         mutableState.value =
             PlayerState(
@@ -63,6 +71,7 @@ public class TimelinePlayer(
             }
         if (ticket != loadCount) return
         timeline = Timeline(files)
+        chapterLoader.load(book.id, timeline)
         mutableState.update {
             it.copy(
                 positionMs = it.positionMs.coerceIn(0, timeline.totalMs),
@@ -129,6 +138,7 @@ public class TimelinePlayer(
         if (mutableState.value.bookId == null || timeline.isEmpty) return
         val target = positionMs.coerceIn(0, timeline.totalMs)
         rewind.disarm()
+        lastStop = null
         val spot = timeline.locate(target)
         val running = active
         when {
@@ -147,6 +157,7 @@ public class TimelinePlayer(
     override fun close() {
         fader.cancel()
         listener.cancel()
+        chapterLoader.clear()
         engine.close()
     }
 
@@ -159,7 +170,12 @@ public class TimelinePlayer(
                 val file = timeline.files[running.index]
                 val position =
                     timeline.startOf(running.index) + event.timeMs.coerceIn(0, file.durationMs)
-                mutableState.update { it.copy(positionMs = position) }
+                val boundary = chapterEndPassed(position)
+                if (boundary == null) {
+                    mutableState.update { it.copy(positionMs = position) }
+                } else {
+                    stopAt(boundary, running)
+                }
             }
             is EngineEvent.Ended -> onEnded(running)
             is EngineEvent.Failed -> {
@@ -179,7 +195,20 @@ public class TimelinePlayer(
     private fun onEnded(running: Active) {
         if (!isLive) return
         val next = running.index + 1
-        if (next < timeline.files.size) {
+        if (next < timeline.files.size &&
+            mutableState.value.state == PlaybackState.PLAYING &&
+            settings.stopAtChapterEnd()
+        ) {
+            // A file always ends a chapter, so with "stop at chapter end" playback waits here.
+            active = null
+            lastStop = timeline.startOf(next)
+            mutableState.update {
+                it.copy(
+                    state = PlaybackState.PAUSED,
+                    positionMs = timeline.startOf(next),
+                )
+            }
+        } else if (next < timeline.files.size) {
             active = Active(next, engine.start(timeline.files[next].path, 0))
             mutableState.update { it.copy(positionMs = timeline.startOf(next)) }
         } else {
@@ -192,6 +221,37 @@ public class TimelinePlayer(
                 )
             }
         }
+    }
+
+    /** The chapter start that playing up to [position] passes, if "stop at chapter end" is on. */
+    private fun chapterEndPassed(position: Long): Long? {
+        if (mutableState.value.state != PlaybackState.PLAYING ||
+            !settings.stopAtChapterEnd()
+        ) {
+            return null
+        }
+        val boundary =
+            ChapterNavigation.boundaryBetween(
+                chapters.value,
+                mutableState.value.positionMs,
+                position,
+            )
+        return boundary?.takeIf { it != lastStop }
+    }
+
+    /**
+     * Pauses exactly at [boundary]; resuming starts the next chapter. No auto-rewind is armed:
+     * it would replay the end of the previous chapter.
+     */
+    private fun stopAt(
+        boundary: Long,
+        running: Active,
+    ) {
+        lastStop = boundary
+        val spot = timeline.locate(boundary)
+        if (spot.index == running.index) engine.seekTo(spot.offsetMs)
+        engine.pause()
+        mutableState.update { it.copy(state = PlaybackState.PAUSED, positionMs = boundary) }
     }
 
     /** True while audio is (or is fading) playing. */

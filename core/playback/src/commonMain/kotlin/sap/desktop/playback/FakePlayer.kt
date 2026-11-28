@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import sap.desktop.model.Book
+import sap.desktop.model.Chapter
 
 /**
  * A [Player] that makes no sound: it advances a position in real time while "playing". It
@@ -18,9 +19,13 @@ import sap.desktop.model.Book
 public class FakePlayer(
     private val scope: CoroutineScope,
     private val tickMs: Long = DEFAULT_TICK_MS,
+    private val chaptersOf: (Book) -> List<Chapter> = { emptyList() },
 ) : Player {
     private val mutableState = MutableStateFlow(PlayerState())
     override val state: StateFlow<PlayerState> = mutableState.asStateFlow()
+
+    private val mutableChapters = MutableStateFlow<List<Chapter>>(emptyList())
+    override val chapters: StateFlow<List<Chapter>> = mutableChapters.asStateFlow()
 
     private var ticker: Job? = null
     private var fade: Job? = null
@@ -30,6 +35,7 @@ public class FakePlayer(
         startMs: Long,
     ) {
         stopTicker()
+        mutableChapters.value = chaptersOf(book)
         mutableState.value =
             PlayerState(
                 state = PlaybackState.IDLE,

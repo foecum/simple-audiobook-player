@@ -2,6 +2,7 @@ package sap.desktop.playback
 
 import kotlinx.coroutines.flow.StateFlow
 import sap.desktop.model.Book
+import sap.desktop.model.Chapter
 
 /** What the player is doing right now. */
 public data class PlayerState(
@@ -21,6 +22,12 @@ public data class PlayerState(
  */
 public interface Player : AutoCloseable {
     public val state: StateFlow<PlayerState>
+
+    /**
+     * The loaded book's chapters in book-wide milliseconds, in order. Empty until loaded. May be
+     * republished a little after loading once chapters embedded in a file have been read.
+     */
+    public val chapters: StateFlow<List<Chapter>>
 
     /** Loads [book] paused at [startMs], replacing whatever was loaded. Does not start playing. */
     public suspend fun load(

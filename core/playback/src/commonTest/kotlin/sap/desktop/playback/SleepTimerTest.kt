@@ -6,6 +6,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import sap.desktop.model.Book
+import sap.desktop.model.Chapter
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -15,7 +16,17 @@ class SleepTimerTest {
 
     private fun run(block: suspend TestScope.(FakePlayer, SleepTimer) -> Unit) =
         runTest(UnconfinedTestDispatcher()) {
-            val player = FakePlayer(backgroundScope, tickMs = 100)
+            val player =
+                FakePlayer(
+                    backgroundScope,
+                    tickMs = 100,
+                    chaptersOf = {
+                        listOf(
+                            Chapter(it.id, "One", 0),
+                            Chapter(it.id, "Two", 30_000),
+                        )
+                    },
+                )
             player.load(book())
             block(player, SleepTimer(player, backgroundScope))
         }
@@ -119,5 +130,51 @@ class SleepTimerTest {
             advanceTimeBy(6_000)
             player.pause()
             assertEquals(SleepTimerState.Off, timer.state.value)
+        }
+
+    @Test
+    fun endOfChapterShowsTheTimeLeftInTheChapter() =
+        run { player, timer ->
+            player.play()
+            timer.startAtChapterEnd()
+            assertEquals(SleepTimerState.Running(30_000, atChapterEnd = true), timer.state.value)
+        }
+
+    @Test
+    fun endOfChapterFadesSoTheSoundIsGoneAtTheBoundary() =
+        run { player, timer ->
+            player.play()
+            timer.startAtChapterEnd()
+            advanceTimeBy(24_500)
+            assertEquals(PlaybackState.PLAYING, player.state.value.state)
+            advanceTimeBy(1_000)
+            assertEquals(PlaybackState.FADING, player.state.value.state)
+            advanceTimeBy(5_000)
+            assertEquals(PlaybackState.PAUSED, player.state.value.state)
+            assertEquals(
+                true,
+                player.state.value.positionMs in 29_900..30_300,
+                "was ${player.state.value.positionMs}",
+            )
+        }
+
+    @Test
+    fun endOfChapterFollowsASeek() =
+        run { player, timer ->
+            player.play()
+            timer.startAtChapterEnd()
+            advanceTimeBy(3_500)
+            player.seekTo(20_000)
+            advanceTimeBy(1_500)
+            assertEquals(SleepTimerState.Running(9_500, atChapterEnd = true), timer.state.value)
+        }
+
+    @Test
+    fun endOfChapterInTheLastChapterEndsAtTheEndOfTheBook() =
+        run { player, timer ->
+            player.seekTo(9_990_000)
+            player.play()
+            timer.startAtChapterEnd()
+            assertEquals(SleepTimerState.Running(10_000, atChapterEnd = true), timer.state.value)
         }
 }

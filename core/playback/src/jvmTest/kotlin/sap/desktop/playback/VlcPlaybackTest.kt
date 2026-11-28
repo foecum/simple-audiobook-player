@@ -62,10 +62,17 @@ class VlcPlaybackTest {
         return AudioFile(path.toString(), seconds * 1000L)
     }
 
-    private fun startPlayer(files: List<AudioFile>): TimelinePlayer {
+    private fun startPlayer(
+        files: List<AudioFile>,
+        settings: PlaybackSettings = PlaybackSettings(),
+        probe: ChapterProbe = ChapterProbe.None,
+    ): TimelinePlayer {
         assumeTrue("LibVLC is not installed", LibVlc.isAvailable())
         val engine = VlcEngine("--no-video", "--aout=dummy", "--quiet")
-        return TimelinePlayer(engine, { files }, scope).also { player = it }
+        return TimelinePlayer(engine, { files }, scope, settings, chapterProbe = probe).also {
+            player =
+                it
+        }
     }
 
     private fun book(durationMs: Long) = Book("b", "b", "Book", null, null, durationMs, 0, false, 0)
@@ -154,6 +161,44 @@ class VlcPlaybackTest {
                         it.positionMs > paused.positionMs
                 }
             assertTrue(resumed.positionMs > paused.positionMs)
+        }
+
+    private fun chaptered(): AudioFile {
+        val chapters = listOf("One" to 0L, "Two" to 3_000L, "Three" to 6_000L)
+        val file = M4bFixture.write(dir.resolve("book.m4b"), 9, chapters)
+        return AudioFile(file.toString(), 9_000, "Book")
+    }
+
+    @Test
+    fun anM4bShowsItsChaptersAndPlaysThroughThem() =
+        runBlocking {
+            val probe = VlcChapterProbe()
+            val player = startPlayer(listOf(chaptered()), probe = probe)
+            withContext(dispatcher) { player.load(book(9_000), startMs = 2_000) }
+            val chapters = withTimeout(WAIT_MS) { player.chapters.first { it.size == 3 } }
+            assertEquals(listOf("One", "Two", "Three"), chapters.map { it.title })
+            withContext(dispatcher) { player.play() }
+            val state = player.await { it.positionMs > 2_500 }
+            assertTrue(state.positionMs in 2_501..8_999, "was ${state.positionMs}")
+            player.await { it.state == PlaybackState.COMPLETED }
+            probe.close()
+        }
+
+    @Test
+    fun stopAtChapterEndPausesAtTheBoundaryAndResumesInTheNextChapter() =
+        runBlocking {
+            val probe = VlcChapterProbe()
+            val settings = PlaybackSettings(stopAtChapterEnd = { true })
+            val player = startPlayer(listOf(chaptered()), settings, probe)
+            withContext(dispatcher) { player.load(book(9_000), startMs = 1_000) }
+            withTimeout(WAIT_MS) { player.chapters.first { it.size == 3 } }
+            withContext(dispatcher) { player.play() }
+            val stopped = player.await { it.state == PlaybackState.PAUSED }
+            assertEquals(3_000, stopped.positionMs)
+            withContext(dispatcher) { player.play() }
+            val moved = player.await { it.state == PlaybackState.PLAYING && it.positionMs > 3_200 }
+            assertTrue(moved.positionMs in 3_201..5_999, "was ${moved.positionMs}")
+            probe.close()
         }
 
     private companion object {

@@ -22,7 +22,11 @@ class AutoRewindTest {
 
     private fun run(block: suspend TestScope.(TimelinePlayer) -> Unit) =
         runTest(UnconfinedTestDispatcher()) {
-            block(TimelinePlayer(engine, { files }, backgroundScope, { rule }, clock))
+            block(
+                TimelinePlayer(engine, {
+                    files
+                }, backgroundScope, PlaybackSettings(autoRewind = { rule }), clock),
+            )
         }
 
     private fun TimelinePlayer.playPausedFor(

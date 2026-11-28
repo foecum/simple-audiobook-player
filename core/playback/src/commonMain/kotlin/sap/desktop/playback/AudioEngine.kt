@@ -7,6 +7,8 @@ import sap.desktop.model.Book
 public data class AudioFile(
     val path: String,
     val durationMs: Long,
+    /** The file's title tag, used as its chapter title. */
+    val title: String? = null,
 )
 
 /** Finds the playable files of a book, in listening order. */
