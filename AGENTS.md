@@ -383,7 +383,7 @@ Build in this order unless told otherwise. Tick a box only when the task meets �
 - [x] 2. `core/model` + `core/database` (SQLDelight schema, queries, migrations), tests.
 - [x] 3. `core/library` scanner (walk folders, jaudiotagger metadata), metadata extraction,
       cover discovery, tests with a fixture folder.
-- [ ] 3b. Library file watching: `java.nio.file.WatchService` on the library root, debounced,
+- [x] 3b. Library file watching: `java.nio.file.WatchService` on the library root, debounced,
       triggering `LibraryService.sync`; handle root unmount and recursive registration.
 - [ ] 4. Minimal Compose app: library list → open book → player screen with play/pause,
       wired to a `Player` interface with a fake implementation.

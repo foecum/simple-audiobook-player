@@ -74,6 +74,30 @@ unmounted drive), `sync` throws `LibraryRootUnavailableException` and deletes no
 Known limitation: moving or renaming a folder looks like a delete plus an add, so its progress
 does not follow. Matching by tag fingerprint would be a separate change.
 
+### Watching (`LibraryWatcher`, `DirectoryWatcher`)
+
+`LibraryWatcher.watch(root)` returns a `Flow<WatchUpdate>` and keeps the database in sync:
+
+- One sync runs as soon as collection starts, so changes made while the app was closed are
+  picked up. After that, change signals are debounced (default 2 s quiet period, so copying a
+  whole book causes one scan) and each burst triggers one sync. Syncs never overlap; changes
+  that arrive during a sync cause exactly one follow-up.
+- `DirectoryWatcher` (the default `ChangeSource`) uses `java.nio.file.WatchService`. inotify is
+  not recursive, so it registers every non-hidden directory under the root and registers new
+  ones as they appear. Only audio files, images and folders signal; hidden entries and other
+  files (for example `.part` downloads) are ignored. After an `OVERFLOW` event it re-registers
+  the tree and signals a rescan. Its flow completes when the root itself is removed.
+- If the root is unavailable the watcher emits `RootUnavailable`, retries with exponential
+  backoff (5 s doubling to 60 s) and resyncs when the folder returns. Nothing is deleted while
+  the root is gone (see Reconciling).
+- If the OS refuses to watch (for example the inotify watch limit; raise
+  `fs.inotify.max_user_watches`) it emits `WatchFailed` and the flow ends, after the initial
+  sync. The UI should show this as a non-blocking notice. A database error during a sync is not
+  caught and fails the flow.
+- Platform note: on macOS the JDK's `WatchService` polls (about every 10 s) and is slow on big
+  trees. Linux and Windows use native events.
+- The flow is not wired to any UI yet; the Compose app collects it from Task 4 on.
+
 ### Logging
 
 Common code logs through Napier. The desktop `main` installs `DebugAntilog`; without an antilog

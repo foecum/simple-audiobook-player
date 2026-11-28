@@ -19,12 +19,12 @@ public class LibraryService(
     private val books: BookRepository,
     private val clock: Clock = Clock.System,
     private val reconciler: LibraryReconciler = LibraryReconciler { Uuid.random().toString() },
-) {
+) : LibrarySync {
     /**
      * @throws LibraryRootUnavailableException if the folder cannot be read. Nothing is
      * deleted in that case, so an unmounted drive never wipes the library.
      */
-    public suspend fun sync(root: Path): SyncReport {
+    override suspend fun sync(root: Path): SyncReport {
         val scan = scanner.scan(root)
         val plan = reconciler.plan(scan.books, books.all(), clock.nowMs())
         (plan.added + plan.updated).forEach { books.upsert(it) }
