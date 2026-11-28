@@ -1,0 +1,29 @@
+CREATE TABLE progress (
+    book_id      TEXT NOT NULL PRIMARY KEY REFERENCES book(id) ON DELETE CASCADE,
+    position_ms  INTEGER NOT NULL,
+    speed        REAL NOT NULL,
+    updated_at   INTEGER NOT NULL
+);
+
+selectByBookId:
+SELECT * FROM progress WHERE book_id = :bookId;
+
+selectChangedSince:
+SELECT * FROM progress WHERE updated_at > :since ORDER BY updated_at;
+
+upsert:
+INSERT INTO progress(book_id, position_ms, speed, updated_at)
+VALUES (:bookId, :positionMs, :speed, :now)
+ON CONFLICT(book_id) DO UPDATE SET
+    position_ms = excluded.position_ms,
+    speed       = excluded.speed,
+    updated_at  = excluded.updated_at;
+
+-- Sync-only write: keeps the remote updated_at as given.
+merge:
+INSERT INTO progress(book_id, position_ms, speed, updated_at)
+VALUES (:bookId, :positionMs, :speed, :updatedAt)
+ON CONFLICT(book_id) DO UPDATE SET
+    position_ms = excluded.position_ms,
+    speed       = excluded.speed,
+    updated_at  = excluded.updated_at;

@@ -1,0 +1,43 @@
+CREATE TABLE bookmark (
+    id           TEXT NOT NULL PRIMARY KEY,
+    book_id      TEXT NOT NULL REFERENCES book(id) ON DELETE CASCADE,
+    position_ms  INTEGER NOT NULL,
+    label        TEXT,
+    created_at   INTEGER NOT NULL,
+    updated_at   INTEGER NOT NULL,
+    deleted      INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX idx_bookmark_updated_at ON bookmark(updated_at);
+
+selectById:
+SELECT * FROM bookmark WHERE id = :id;
+
+selectActiveForBook:
+SELECT * FROM bookmark WHERE book_id = :bookId AND deleted = 0 ORDER BY position_ms;
+
+selectChangedSince:
+SELECT * FROM bookmark WHERE updated_at > :since ORDER BY updated_at;
+
+upsert:
+INSERT INTO bookmark(id, book_id, position_ms, label, created_at, updated_at, deleted)
+VALUES (:id, :bookId, :positionMs, :label, :createdAt, :now, 0)
+ON CONFLICT(id) DO UPDATE SET
+    position_ms = excluded.position_ms,
+    label       = excluded.label,
+    updated_at  = excluded.updated_at,
+    deleted     = 0;
+
+softDelete:
+UPDATE bookmark SET deleted = 1, updated_at = :now WHERE id = :id;
+
+merge:
+INSERT INTO bookmark(id, book_id, position_ms, label, created_at, updated_at, deleted)
+VALUES (:id, :bookId, :positionMs, :label, :createdAt, :updatedAt, :deleted)
+ON CONFLICT(id) DO UPDATE SET
+    book_id     = excluded.book_id,
+    position_ms = excluded.position_ms,
+    label       = excluded.label,
+    created_at  = excluded.created_at,
+    updated_at  = excluded.updated_at,
+    deleted     = excluded.deleted;

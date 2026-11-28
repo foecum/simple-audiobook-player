@@ -1,0 +1,15 @@
+CREATE TABLE chapter (
+    book_id      TEXT NOT NULL REFERENCES book(id) ON DELETE CASCADE,
+    title        TEXT,
+    start_ms     INTEGER NOT NULL,
+    PRIMARY KEY (book_id, start_ms)
+);
+
+selectForBook:
+SELECT * FROM chapter WHERE book_id = :bookId ORDER BY start_ms;
+
+deleteForBook:
+DELETE FROM chapter WHERE book_id = :bookId;
+
+insert:
+INSERT OR REPLACE INTO chapter(book_id, title, start_ms) VALUES (:bookId, :title, :startMs);
