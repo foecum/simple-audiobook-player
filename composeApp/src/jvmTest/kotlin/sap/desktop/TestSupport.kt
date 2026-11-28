@@ -2,11 +2,13 @@ package sap.desktop
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.ImageBitmap
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import sap.desktop.database.AppDatabase
 import sap.desktop.model.Book
 import sap.desktop.model.Settings
@@ -16,10 +18,15 @@ import sap.desktop.platform.LibraryStatus
 import sap.desktop.platform.LibraryStatusSource
 import sap.desktop.platform.RepositoryProgressSink
 import sap.desktop.platform.SettingsHolder
+import sap.desktop.playback.AudioFile
 import sap.desktop.playback.FakePlayer
+import sap.desktop.playback.PeakAnalyzer
 import sap.desktop.playback.Player
 import sap.desktop.playback.ProgressRecorder
 import sap.desktop.playback.SleepTimer
+import sap.desktop.playback.Waveform
+import sap.desktop.playback.WaveformCache
+import sap.desktop.playback.WaveformService
 import sap.desktop.ui.art.ArtException
 import sap.desktop.ui.art.ArtStore
 import sap.desktop.ui.art.ArtViewModel
@@ -29,6 +36,7 @@ import sap.desktop.ui.main.AppViewModels
 import sap.desktop.ui.player.BookmarkViewModel
 import sap.desktop.ui.player.ChapterViewModel
 import sap.desktop.ui.player.PlayerViewModel
+import sap.desktop.ui.waveform.WaveformViewModel
 
 fun testBook(
     id: String,
@@ -111,6 +119,36 @@ internal class FakeArtStore : ArtStore {
     }
 }
 
+/** An analyser that returns [result], optionally only once [gate] is opened. */
+internal class FakePeakAnalyzer : PeakAnalyzer {
+    var result: Waveform? = Waveform(ByteArray(300) { ((it * 7) % 200 + 30).toByte() })
+    var gate: CompletableDeferred<Unit>? = null
+    val calls = mutableListOf<List<AudioFile>>()
+
+    override suspend fun analyze(files: List<AudioFile>): Waveform? {
+        calls += files
+        gate?.await()
+        return result
+    }
+}
+
+internal class MemoryWaveformCache : WaveformCache {
+    val saved = mutableMapOf<String, Waveform>()
+
+    override suspend fun load(
+        bookId: String,
+        files: List<AudioFile>,
+    ): Waveform? = saved[bookId]
+
+    override suspend fun save(
+        bookId: String,
+        files: List<AudioFile>,
+        waveform: Waveform,
+    ) {
+        saved[bookId] = waveform
+    }
+}
+
 /** The app's view models wired to a test database, ready to show with [Content]. */
 @Suppress("LongParameterList")
 internal class AppModels(
@@ -122,6 +160,7 @@ internal class AppModels(
     val art: FakeArtStore = FakeArtStore(),
     val folderPicker: FakeFolderPicker = FakeFolderPicker(),
     val imagePicker: FakeImagePicker = FakeImagePicker(),
+    val analyzer: FakePeakAnalyzer = FakePeakAnalyzer(),
 ) {
     val settings = SettingsHolder(config, scope)
     val library =
@@ -138,6 +177,16 @@ internal class AppModels(
             ChapterViewModel(player, recorder, settings, scope),
             settings,
             ArtViewModel(art, imagePicker, scope),
+            WaveformViewModel(
+                playerModel.state.map { it.book },
+                WaveformService(
+                    { listOf(AudioFile("/books/${it.id}.mp3", it.durationMs ?: 0)) },
+                    analyzer,
+                    MemoryWaveformCache(),
+                    scope,
+                ),
+                scope,
+            ),
         )
 
     init {

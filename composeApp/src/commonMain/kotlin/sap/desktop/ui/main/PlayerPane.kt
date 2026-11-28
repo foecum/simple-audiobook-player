@@ -31,6 +31,7 @@ import sap.desktop.ui.player.PlayerData
 import sap.desktop.ui.player.PlayerUiState
 import sap.desktop.ui.player.SeekRow
 import sap.desktop.ui.player.TransportControls
+import sap.desktop.ui.waveform.WaveformView
 
 private val MAX_ART = 300.dp
 
@@ -79,6 +80,7 @@ internal fun PlayerPane(
         SeekRow(state, actions)
         TransportControls(state, chapters, actions, chapterActions)
         ActionStrip(state, chapters.hasChapters, actions, chapterActions)
+        WaveformView(data.waveform, data.progress, Modifier.padding(top = 12.dp))
         data.notice?.let { Notice(it, actions.onDismissNotice) }
         below()
     }

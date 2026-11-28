@@ -16,6 +16,7 @@ import sap.desktop.di.appModule
 import sap.desktop.playback.LibVlc
 import sap.desktop.playback.Player
 import sap.desktop.playback.ProgressRecorder
+import sap.desktop.playback.VlcPeakAnalyzer
 import sap.desktop.ui.MissingLibVlcScreen
 import sap.desktop.ui.main.AppViewModels
 import java.awt.Dimension
@@ -63,6 +64,7 @@ private fun runApp() {
                     recorder.flush()
                     recorder.stop()
                     koin.get<Player>().close()
+                    koin.get<VlcPeakAnalyzer>().close()
                     koin.get<AppDatabase>().close()
                     exitApplication()
                 }

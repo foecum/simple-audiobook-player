@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.map
 import org.koin.dsl.module
 import sap.desktop.database.AppDatabase
 import sap.desktop.database.DatabaseFactory
@@ -27,6 +28,8 @@ import sap.desktop.platform.SwingImagePicker
 import sap.desktop.platform.WatcherStatusSource
 import sap.desktop.playback.BookSource
 import sap.desktop.playback.ChapterProbe
+import sap.desktop.playback.FileWaveformCache
+import sap.desktop.playback.PeakAnalyzer
 import sap.desktop.playback.PlaybackSettings
 import sap.desktop.playback.Player
 import sap.desktop.playback.ProgressRecorder
@@ -35,6 +38,9 @@ import sap.desktop.playback.SleepTimer
 import sap.desktop.playback.TimelinePlayer
 import sap.desktop.playback.VlcChapterProbe
 import sap.desktop.playback.VlcEngine
+import sap.desktop.playback.VlcPeakAnalyzer
+import sap.desktop.playback.WaveformCache
+import sap.desktop.playback.WaveformService
 import sap.desktop.ui.art.ArtStore
 import sap.desktop.ui.art.ArtViewModel
 import sap.desktop.ui.art.ImagePicker
@@ -43,9 +49,11 @@ import sap.desktop.ui.main.AppViewModels
 import sap.desktop.ui.player.BookmarkViewModel
 import sap.desktop.ui.player.ChapterViewModel
 import sap.desktop.ui.player.PlayerViewModel
+import sap.desktop.ui.waveform.WaveformViewModel
 
 private const val SETTINGS_FILE = "settings.json"
 private const val COVERS_DIR = "covers"
+private const val WAVEFORMS_DIR = "waveforms"
 
 internal val appModule =
     module {
@@ -92,5 +100,19 @@ internal val appModule =
         single<ArtStore> { LibraryArtStore(get(), AppPaths.dataDir().resolve(COVERS_DIR)) }
         single<ImagePicker> { SwingImagePicker() }
         single { ArtViewModel(get(), get(), get()) }
-        single { AppViewModels(get(), get(), get(), get(), get(), get()) }
+        single { VlcPeakAnalyzer() }
+        single<PeakAnalyzer> { get<VlcPeakAnalyzer>() }
+        single<WaveformCache> { FileWaveformCache(AppPaths.dataDir().resolve(WAVEFORMS_DIR)) }
+        single {
+            WaveformService(
+                get(),
+                get(),
+                get(),
+                CoroutineScope(
+                    SupervisorJob() + Dispatchers.Default,
+                ),
+            )
+        }
+        single { WaveformViewModel(get<PlayerViewModel>().state.map { it.book }, get(), get()) }
+        single { AppViewModels(get(), get(), get(), get(), get(), get(), get()) }
     }

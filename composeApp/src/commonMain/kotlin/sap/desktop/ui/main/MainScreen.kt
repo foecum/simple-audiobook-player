@@ -63,8 +63,9 @@ internal fun MainScreen(app: AppViewModels) {
     val chapters by app.chapters.state.collectAsState()
     val settings by app.settings.settings.collectAsState()
     val notice by app.artChooser.notice.collectAsState()
+    val waveform by app.waveform.state.collectAsState()
     val art = rememberArt(app.art, player.book, ART_PX)
-    val data = PlayerData(player, chapters, art, notice)
+    val data = PlayerData(player, chapters, art, notice, waveform)
     val ambient = settings?.ambientBackground == true && art != null
     var immersive by remember { mutableStateOf(false) }
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {

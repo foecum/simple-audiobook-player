@@ -402,7 +402,7 @@ Build in this order unless told otherwise. Tick a box only when the task meets Â
 - [x] 7b. UI redesign: responsive three-pane layout (chapters | player | books), books grouped
       into In progress / Not started / Completed with search and thumbnail or list view,
       local cover art, themes (Light/Dark/System + accents), immersive full-window player.
-- [ ] 7c. Waveform under the seek bar from real audio peaks, computed in the background and
+- [x] 7c. Waveform under the seek bar from real audio peaks, computed in the background and
       cached.
 - [ ] 8. Speed control, volume boost, skip silence (skip-silence last; may ship as
       "best effort" with a documented limitation).

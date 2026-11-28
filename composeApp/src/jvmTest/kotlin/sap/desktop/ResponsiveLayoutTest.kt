@@ -75,7 +75,7 @@ class ResponsiveLayoutTest {
                 assertInside(
                     this,
                     width,
-                    listOf("playerPane", "booksPane", "playPause", "searchField"),
+                    listOf("playerPane", "booksPane", "playPause", "searchField", "waveform"),
                 )
                 // The books pane keeps its width and the player gets the rest.
                 assertTrue(test.bounds("playerPane").width > test.bounds("booksPane").width)
@@ -107,7 +107,14 @@ class ResponsiveLayoutTest {
                 assertInside(
                     this,
                     width,
-                    listOf("playerPane", "playPause", "seekBar", "skipBack", "skipForward"),
+                    listOf(
+                        "playerPane",
+                        "playPause",
+                        "seekBar",
+                        "skipBack",
+                        "skipForward",
+                        "waveform",
+                    ),
                 )
                 test.tap("nav-CHAPTERS")
                 test.shows("chaptersPane")

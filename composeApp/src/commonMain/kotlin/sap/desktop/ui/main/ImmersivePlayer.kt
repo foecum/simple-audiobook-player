@@ -51,6 +51,7 @@ import sap.desktop.ui.player.PlayerActions
 import sap.desktop.ui.player.PlayerData
 import sap.desktop.ui.player.SeekRow
 import sap.desktop.ui.player.TransportControls
+import sap.desktop.ui.waveform.WaveformView
 
 private val SIDE_BY_SIDE_MIN_WIDTH = 600.dp
 private val CARD_MAX_WIDTH = 780.dp
@@ -187,5 +188,11 @@ private fun ImmersiveControls(
         SeekRow(state, actions, prefix = "imm-")
         TransportControls(state, chapters, actions, chapterActions, prefix = "imm-")
         ActionStrip(state, chapters.hasChapters, actions, chapterActions, prefix = "imm-")
+        WaveformView(
+            data.waveform,
+            data.progress,
+            Modifier.padding(top = 8.dp),
+            tag = "imm-waveform",
+        )
     }
 }

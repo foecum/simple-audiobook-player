@@ -123,6 +123,33 @@ milliseconds.
   published as `PlayerState.error`, and a failure during playback pauses.
 - **`FakePlayer`** is a silent clock used in tests of code above the player.
 
+### Waveform (`WaveformService`, `VlcPeakAnalyzer`)
+
+The player screen shows the loudness of the whole book under the controls: bars across the full
+width, the heard part in the accent colour, following the same progress as the seek bar. It is
+display only (no click, no seeking); seeking stays with the seek bar.
+
+- **Measuring.** `VlcPeakAnalyzer` has LibVLC decode each file to 1 kHz mono PCM in a temporary
+  file (`#transcode{acodec=s16l,channels=1,samplerate=1000}:std{access=file,mux=raw}` with the
+  dummy audio output), which runs thousands of times faster than playing: about 0.5 s per hour,
+  about 7 MB of temporary file per hour, deleted at once. `PcmLevels` turns that PCM into one
+  level per second, `sqrt(rms) * 255` (the square root gives quiet speech more steps). Files are
+  laid end to end by their durations, padded or cut to whole seconds. A file that VLC cannot open
+  or decodes to nothing makes the whole analysis fail (logged), not guess.
+- **Caching.** `FileWaveformCache` keeps `<data dir>/waveforms/<bookId>.wf`: a version string, a
+  SHA-256 fingerprint of the files (paths, sizes, modification times, durations) and the level
+  bytes (one byte per second: 36 KB for ten hours). A changed book, a different version, or a
+  damaged file is simply analysed again. It is derived data: not in the database, not synced.
+- **Service.** `WaveformService.waveformFor(book)` answers from the cache, or analyses in its own
+  scope, one book at a time. Requests for a book already being analysed share the work. Because
+  the work belongs to the service, a caller that stops waiting (you opened another book) does not
+  cancel it and the result is still cached. A failure returns null and is tried again next time.
+- **Drawing.** `Waveform.bars(count)` takes the loudest second under each bar and stretches
+  heights so the loud parts reach near the top whatever the book's overall volume; silence is a
+  thin line. Until the waveform is ready (or if it cannot be made) the view shows thin flat bars,
+  with "Analysing audio…" only while the analysis runs. The waveform shows in the player pane
+  and in the immersive view.
+
 ### Auto-rewind, fade-out and the sleep timer
 
 - **Auto-rewind.** Pausing arms `AutoRewindPolicy` with a monotonic timestamp. On the next
@@ -268,7 +295,7 @@ pair is tested for 4.5:1 contrast). The theme menu in the title bar changes them
   The database lives under the data dir (`$XDG_DATA_HOME` or `~/.local/share`).
 - **DI.** One Koin module (`di/AppModule.kt`, JVM) wires everything; the app scope runs on
   `Dispatchers.Main` and logs uncaught errors.
-- **Not yet.** The waveform (Task 7c), a settings screen, and a volume control.
+- **Not yet.** A settings screen and a volume control.
 
 ### Logging
 
