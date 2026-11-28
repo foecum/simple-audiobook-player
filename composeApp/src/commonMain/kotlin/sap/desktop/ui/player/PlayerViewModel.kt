@@ -22,13 +22,15 @@ internal data class PlayerUiState(
     val playback: PlayerState = PlayerState(),
     val sleepTimer: SleepTimerState = SleepTimerState.Off,
 ) {
-    val isPlaying: Boolean get() = playback.state == PlaybackState.PLAYING
+    /** True while audio is playing, including while it fades out. */
+    val isPlaying: Boolean
+        get() = playback.state == PlaybackState.PLAYING || playback.state == PlaybackState.FADING
 
     /** False while the book could not be loaded, so there is nothing to play. */
     val canPlay: Boolean get() = playback.error == null || playback.state != PlaybackState.IDLE
 }
 
-/** The player screen: the open book and what the [Player] is doing with it. */
+/** The open book and what the [Player] is doing with it. */
 internal class PlayerViewModel(
     private val player: Player,
     private val books: BookRepository,
@@ -45,15 +47,21 @@ internal class PlayerViewModel(
         }.stateIn(scope, SharingStarted.Eagerly, PlayerUiState())
 
     /**
-     * Opens [bookId] paused at its saved position. A finished book starts over, and is no
-     * longer marked finished.
+     * Opens [bookId] paused at its saved position, after saving where the previous book was
+     * left. A finished book starts over, and is no longer marked finished. Opening the book that
+     * is already open does nothing.
      */
     fun open(bookId: String) {
+        if (bookId == player.state.value.bookId) return
         scope.launch {
             val opened = books.get(bookId) ?: return@launch
+            timer.cancel()
+            player.pause()
+            recorder.flush()
             val startMs =
                 if (opened.completed) {
                     books.setCompleted(bookId, false)
+                    progress.save(bookId, 0, 1.0f)
                     0
                 } else {
                     progress.get(bookId)?.positionMs ?: 0
@@ -80,11 +88,10 @@ internal class PlayerViewModel(
 
     fun cancelSleepTimer() = timer.cancel()
 
-    /** Leaves the player screen: the timer is cancelled, playback stops and the position saved. */
-    fun close() {
-        timer.cancel()
-        player.pause()
-        scope.launch { recorder.flush() }
+    /** Jumps [deltaMs] forward (or back, if negative) and remembers where that lands. */
+    fun skip(deltaMs: Long) {
+        player.seekTo(state.value.playback.positionMs + deltaMs)
+        seekFinished()
     }
 }
 

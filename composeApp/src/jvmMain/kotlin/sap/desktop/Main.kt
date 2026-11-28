@@ -1,7 +1,11 @@
 package sap.desktop
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
 import io.github.aakira.napier.DebugAntilog
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.CoroutineScope
@@ -13,15 +17,17 @@ import sap.desktop.playback.LibVlc
 import sap.desktop.playback.Player
 import sap.desktop.playback.ProgressRecorder
 import sap.desktop.ui.MissingLibVlcScreen
-import sap.desktop.ui.library.LibraryViewModel
-import sap.desktop.ui.player.BookmarkViewModel
-import sap.desktop.ui.player.ChapterViewModel
-import sap.desktop.ui.player.PlayerViewModel
+import sap.desktop.ui.main.AppViewModels
+import java.awt.Dimension
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Paths
 
 private const val OS_RELEASE = "/etc/os-release"
+private const val WINDOW_WIDTH = 1200
+private const val WINDOW_HEIGHT = 760
+private const val MIN_WIDTH = 360
+private const val MIN_HEIGHT = 560
 
 fun main() {
     Napier.base(DebugAntilog())
@@ -62,13 +68,10 @@ private fun runApp() {
                 }
             },
             title = APP_TITLE,
+            state = rememberWindowState(size = DpSize(WINDOW_WIDTH.dp, WINDOW_HEIGHT.dp)),
         ) {
-            App(
-                library = koin.get<LibraryViewModel>(),
-                player = koin.get<PlayerViewModel>(),
-                bookmarks = koin.get<BookmarkViewModel>(),
-                chapters = koin.get<ChapterViewModel>(),
-            )
+            LaunchedEffect(Unit) { window.minimumSize = Dimension(MIN_WIDTH, MIN_HEIGHT) }
+            App(koin.get<AppViewModels>())
         }
     }
 }

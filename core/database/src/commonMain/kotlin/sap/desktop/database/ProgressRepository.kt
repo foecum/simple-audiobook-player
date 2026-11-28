@@ -1,6 +1,10 @@
 package sap.desktop.database
 
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import sap.desktop.db.SapDatabase
 import sap.desktop.model.Progress
@@ -14,6 +18,14 @@ public class ProgressRepository internal constructor(
     private val clock: Clock,
     private val io: CoroutineDispatcher,
 ) {
+    /** The progress of every book that has any, re-emitted whenever one changes. */
+    public fun observeAll(): Flow<List<Progress>> =
+        db.progressQueries
+            .selectAll()
+            .asFlow()
+            .mapToList(io)
+            .map { rows -> rows.map { it.toModel() } }
+
     public suspend fun get(bookId: String): Progress? =
         withContext(io) {
             db.progressQueries

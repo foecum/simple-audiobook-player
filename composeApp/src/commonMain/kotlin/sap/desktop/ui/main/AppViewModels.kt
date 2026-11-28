@@ -1,0 +1,20 @@
+package sap.desktop.ui.main
+
+import sap.desktop.platform.SettingsHolder
+import sap.desktop.ui.art.ArtViewModel
+import sap.desktop.ui.library.LibraryViewModel
+import sap.desktop.ui.player.BookmarkViewModel
+import sap.desktop.ui.player.ChapterViewModel
+import sap.desktop.ui.player.PlayerViewModel
+
+/** Everything the main screen shows, bundled so it can be passed around as one thing. */
+internal class AppViewModels(
+    val library: LibraryViewModel,
+    val player: PlayerViewModel,
+    val bookmarks: BookmarkViewModel,
+    val chapters: ChapterViewModel,
+    val settings: SettingsHolder,
+    val artChooser: ArtViewModel,
+) {
+    val art get() = artChooser.store
+}

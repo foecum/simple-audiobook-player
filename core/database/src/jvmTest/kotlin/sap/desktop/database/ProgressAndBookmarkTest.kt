@@ -30,6 +30,35 @@ class ProgressAndBookmarkTest {
         }
 
     @Test
+    fun observeAllListsEveryBooksProgressAndUpdates() =
+        runTest {
+            testDb(clock).use { db ->
+                db.books.upsert(book("b1"))
+                db.books.upsert(book("b2"))
+                assertEquals(emptyList(), db.progress.observeAll().first())
+                db.progress.save("b1", 100, 1.0f)
+                db.progress.save("b2", 200, 1.0f)
+                assertEquals(
+                    setOf("b1", "b2"),
+                    db.progress
+                        .observeAll()
+                        .first()
+                        .map { it.bookId }
+                        .toSet(),
+                )
+                db.progress.save("b1", 500, 1.0f)
+                assertEquals(
+                    500,
+                    db.progress
+                        .observeAll()
+                        .first()
+                        .single { it.bookId == "b1" }
+                        .positionMs,
+                )
+            }
+        }
+
+    @Test
     fun progressMergeKeepsRemoteTimestamp() =
         runTest {
             testDb(clock).use { db ->

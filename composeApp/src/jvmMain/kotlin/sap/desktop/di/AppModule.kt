@@ -17,11 +17,13 @@ import sap.desktop.platform.AppPaths
 import sap.desktop.platform.ConfigStore
 import sap.desktop.platform.FolderPicker
 import sap.desktop.platform.JsonConfigStore
+import sap.desktop.platform.LibraryArtStore
 import sap.desktop.platform.LibraryBookSource
 import sap.desktop.platform.LibraryStatusSource
 import sap.desktop.platform.RepositoryProgressSink
 import sap.desktop.platform.SettingsHolder
 import sap.desktop.platform.SwingFolderPicker
+import sap.desktop.platform.SwingImagePicker
 import sap.desktop.platform.WatcherStatusSource
 import sap.desktop.playback.BookSource
 import sap.desktop.playback.ChapterProbe
@@ -33,12 +35,17 @@ import sap.desktop.playback.SleepTimer
 import sap.desktop.playback.TimelinePlayer
 import sap.desktop.playback.VlcChapterProbe
 import sap.desktop.playback.VlcEngine
+import sap.desktop.ui.art.ArtStore
+import sap.desktop.ui.art.ArtViewModel
+import sap.desktop.ui.art.ImagePicker
 import sap.desktop.ui.library.LibraryViewModel
+import sap.desktop.ui.main.AppViewModels
 import sap.desktop.ui.player.BookmarkViewModel
 import sap.desktop.ui.player.ChapterViewModel
 import sap.desktop.ui.player.PlayerViewModel
 
 private const val SETTINGS_FILE = "settings.json"
+private const val COVERS_DIR = "covers"
 
 internal val appModule =
     module {
@@ -78,8 +85,12 @@ internal val appModule =
         single { SleepTimer(get(), get()) }
         single<ProgressSink> { RepositoryProgressSink(get(), get()) }
         single { ProgressRecorder(get(), get(), get()) }
-        single { LibraryViewModel(get(), get(), get(), get(), get()) }
+        single { LibraryViewModel(get(), get(), get(), get(), get(), get()) }
         single { PlayerViewModel(get(), get(), get(), get(), get(), get()) }
         single { BookmarkViewModel(get(), get(), get(), get()) }
         single { ChapterViewModel(get(), get(), get(), get()) }
+        single<ArtStore> { LibraryArtStore(get(), AppPaths.dataDir().resolve(COVERS_DIR)) }
+        single<ImagePicker> { SwingImagePicker() }
+        single { ArtViewModel(get(), get(), get()) }
+        single { AppViewModels(get(), get(), get(), get(), get(), get()) }
     }

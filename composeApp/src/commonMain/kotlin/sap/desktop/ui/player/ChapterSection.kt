@@ -27,15 +27,16 @@ internal fun chapterName(
 ): String = chapter.title ?: "Chapter ${index + 1}"
 
 @Composable
-internal fun ChapterLine(state: ChapterUiState) {
+internal fun ChapterLine(
+    state: ChapterUiState,
+    tag: String = "chapterLine",
+) {
     val chapter = state.chapters.getOrNull(state.currentIndex) ?: return
+    val position = "Chapter ${state.currentIndex + 1} of ${state.chapters.size}"
     Text(
-        "Chapter ${state.currentIndex + 1} of ${state.chapters.size} · ${chapterName(
-            chapter,
-            state.currentIndex,
-        )}",
+        chapter.title?.let { "$position · $it" } ?: position,
         style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.testTag("chapterLine"),
+        modifier = Modifier.testTag(tag),
     )
 }
 

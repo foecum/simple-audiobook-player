@@ -50,4 +50,37 @@ class SettingsHolderTest {
             assertEquals(true, config.settings.stopAtChapterEnd)
             assertEquals(99L, config.settings.updatedAt)
         }
+
+    @Test
+    fun syncedChangesBumpUpdatedAtAndLocalOnesDoNot() =
+        runTest(UnconfinedTestDispatcher()) {
+            val config = FakeConfigStore()
+            val holder = SettingsHolder(config, backgroundScope, Clock { 500L })
+            holder.updateLocal { it.copy(libraryView = sap.desktop.model.LibraryView.LIST) }
+            assertEquals(0L, config.settings.updatedAt)
+            holder.updateSynced { it.copy(accent = sap.desktop.model.Accent.TEAL) }
+            assertEquals(500L, config.settings.updatedAt)
+            assertEquals(sap.desktop.model.Accent.TEAL, holder.settings.value?.accent)
+            assertEquals(sap.desktop.model.LibraryView.LIST, holder.settings.value?.libraryView)
+        }
+
+    @Test
+    fun successiveChangesAllSurvive() =
+        runTest(UnconfinedTestDispatcher()) {
+            val config = FakeConfigStore()
+            val holder = SettingsHolder(config, backgroundScope)
+            holder.updateLocal { it.copy(libraryRootPath = "/books") }
+            holder.updateSynced { it.copy(theme = sap.desktop.model.Theme.DARK) }
+            holder.updateSynced { it.copy(ambientBackground = true) }
+            assertEquals("/books", config.settings.libraryRootPath)
+            assertEquals(sap.desktop.model.Theme.DARK, config.settings.theme)
+            assertEquals(true, config.settings.ambientBackground)
+        }
+
+    @Test
+    fun settingsAreNullUntilLoaded() =
+        runTest {
+            val holder = SettingsHolder(FakeConfigStore(), backgroundScope)
+            assertEquals(null, holder.settings.value)
+        }
 }

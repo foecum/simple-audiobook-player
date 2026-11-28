@@ -80,8 +80,12 @@ simple-audiobook-player/
 │       │   ├── App.kt
 │       │   ├── di/
 │       │   ├── ui/
-│       │   │   ├── library/
-│       │   │   ├── player/
+│       │   │   ├── main/           # responsive layout, panes, immersive player
+│       │   │   ├── books/          # shelves, search, tiles and rows
+│       │   │   ├── library/        # library view model
+│       │   │   ├── player/         # transport, chapters, bookmarks, sleep timer
+│       │   │   ├── art/            # art store interface, image helpers
+│       │   │   ├── theme/          # palettes, theme menu
 │       │   │   └── settings/
 │       │   └── platform/           # interfaces (ConfigStore, FolderPicker, ...)
 │       ├── jvmMain/kotlin/sap/desktop/
@@ -158,7 +162,10 @@ data class Settings(
     val syncBackend: SyncBackendType,       // NOT synced
     val syncPath: String?,                  // NOT synced
     val deviceId: String,                   // NOT synced, generated once
-    val updatedAt: Long                     // SYNCED
+    val updatedAt: Long,                    // SYNCED
+    val accent: Accent,                     // SYNCED (colour palette; GLASS is always dark)
+    val ambientBackground: Boolean,         // SYNCED (tint the window with the cover)
+    val libraryView: LibraryView            // NOT synced (thumbnails or list)
 )
 ```
 
@@ -392,6 +399,11 @@ Build in this order unless told otherwise. Tick a box only when the task meets �
 - [x] 5. `core/playback` VLCJ implementation; position callbacks; progress debounce.
 - [x] 6. Auto-rewind, sleep timer, bookmarks (DB + UI).
 - [x] 7. Chapters (VLCJ chapter enumeration + UI).
+- [x] 7b. UI redesign: responsive three-pane layout (chapters | player | books), books grouped
+      into In progress / Not started / Completed with search and thumbnail or list view,
+      local cover art, themes (Light/Dark/System + accents), immersive full-window player.
+- [ ] 7c. Waveform under the seek bar from real audio peaks, computed in the background and
+      cached.
 - [ ] 8. Speed control, volume boost, skip silence (skip-silence last; may ship as
       "best effort" with a documented limitation).
 - [ ] 9. `core/sync` engine + `sync-file` backend + UI settings for choosing sync folder.

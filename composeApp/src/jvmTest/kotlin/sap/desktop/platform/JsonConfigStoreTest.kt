@@ -81,6 +81,46 @@ class JsonConfigStoreTest {
         assertEquals(ids.first(), runBlocking { store().load().deviceId })
     }
 
+    @Test
+    fun theNewThemeAndViewFieldsRoundTrip() {
+        runBlocking {
+            val changed =
+                store().load().copy(
+                    accent = sap.desktop.model.Accent.GLASS,
+                    ambientBackground = true,
+                    libraryView = sap.desktop.model.LibraryView.LIST,
+                )
+            store().save(changed)
+            assertEquals(changed, store().load())
+        }
+    }
+
+    @Test
+    fun aFileFromBeforeTheNewFieldsStillLoadsWithDefaults() {
+        Files.createDirectories(file.parent)
+        Files.writeString(
+            file,
+            """{"libraryRootPath":"/books","theme":"DARK","playbackSpeed":1.0,"autoRewindMs":15000,
+            "autoRewindThresholdMs":30000,"skipSilence":false,"volumeBoostDb":0.0,"stopAtChapterEnd":true,
+            "syncBackend":"NONE","syncPath":null,"deviceId":"dev","updatedAt":7}""",
+        )
+        val loaded = runBlocking { store().load() }
+        assertEquals("/books", loaded.libraryRootPath)
+        assertEquals(sap.desktop.model.Theme.DARK, loaded.theme)
+        assertEquals(sap.desktop.model.Accent.PURPLE, loaded.accent)
+        assertEquals(false, loaded.ambientBackground)
+        assertEquals(sap.desktop.model.LibraryView.THUMBNAILS, loaded.libraryView)
+        assertEquals("dev", loaded.deviceId)
+    }
+
+    @Test
+    fun unknownFieldsFromANewerVersionAreIgnored() {
+        Files.createDirectories(file.parent)
+        runBlocking { store().load() }
+        Files.writeString(file, Files.readString(file).replaceFirst("{", "{\"somethingNew\": 1,"))
+        assertEquals("device".length > 0, runBlocking { store().load() }.deviceId.isNotEmpty())
+    }
+
     private companion object {
         const val NOW = 42L
     }

@@ -29,6 +29,12 @@ public data class Settings(
     val deviceId: String,
     /** SYNCED. */
     val updatedAt: Long,
+    /** SYNCED. */
+    val accent: Accent = Accent.PURPLE,
+    /** SYNCED. Tints the window background with the playing book's art. */
+    val ambientBackground: Boolean = false,
+    /** NOT synced. */
+    val libraryView: LibraryView = LibraryView.THUMBNAILS,
 ) {
     public companion object {
         public const val DEFAULT_AUTO_REWIND_MS: Long = 15_000

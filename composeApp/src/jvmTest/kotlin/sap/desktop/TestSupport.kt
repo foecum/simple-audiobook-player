@@ -1,9 +1,11 @@
 package sap.desktop
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import sap.desktop.database.AppDatabase
 import sap.desktop.model.Book
@@ -18,7 +20,12 @@ import sap.desktop.playback.FakePlayer
 import sap.desktop.playback.Player
 import sap.desktop.playback.ProgressRecorder
 import sap.desktop.playback.SleepTimer
+import sap.desktop.ui.art.ArtException
+import sap.desktop.ui.art.ArtStore
+import sap.desktop.ui.art.ArtViewModel
+import sap.desktop.ui.art.ImagePicker
 import sap.desktop.ui.library.LibraryViewModel
+import sap.desktop.ui.main.AppViewModels
 import sap.desktop.ui.player.BookmarkViewModel
 import sap.desktop.ui.player.ChapterViewModel
 import sap.desktop.ui.player.PlayerViewModel
@@ -53,41 +60,90 @@ internal class FakeFolderPicker(
     }
 }
 
+internal class FakeImagePicker(
+    var answer: String? = null,
+) : ImagePicker {
+    override suspend fun pick(startAt: String?): String? = answer
+}
+
 internal class FakeStatusSource(
     private val status: Flow<LibraryStatus> = flowOf(LibraryStatus.Synced(0)),
 ) : LibraryStatusSource {
     val watched = mutableListOf<String>()
-    val latest = MutableStateFlow<String?>(null)
 
     override fun statuses(rootPath: String): Flow<LibraryStatus> {
         watched += rootPath
-        latest.value = rootPath
         return status
     }
 }
 
+/** An art store that serves whatever bitmaps a test puts in [images]. */
+internal class FakeArtStore : ArtStore {
+    private val mutableVersion = MutableStateFlow(0)
+    override val version: StateFlow<Int> = mutableVersion
+    val images = mutableMapOf<String, ImageBitmap>()
+    val custom = mutableMapOf<String, String>()
+
+    /** Makes screens ask for their art again. */
+    fun refresh() {
+        mutableVersion.value += 1
+    }
+
+    var failWith: ArtException? = null
+
+    override suspend fun load(
+        book: Book,
+        maxPx: Int,
+    ): ImageBitmap? = images[book.id]
+
+    override suspend fun setCustomArt(
+        bookId: String,
+        sourcePath: String,
+    ) {
+        failWith?.let { throw it }
+        custom[bookId] = sourcePath
+        mutableVersion.value += 1
+    }
+
+    override suspend fun clearCustomArt(bookId: String) {
+        custom.remove(bookId)
+        mutableVersion.value += 1
+    }
+}
+
 /** The app's view models wired to a test database, ready to show with [Content]. */
+@Suppress("LongParameterList")
 internal class AppModels(
     db: AppDatabase,
     scope: CoroutineScope,
     root: String?,
     val player: Player = FakePlayer(scope),
     val config: FakeConfigStore = FakeConfigStore(root),
-    picker: FolderPicker = FakeFolderPicker(),
+    val art: FakeArtStore = FakeArtStore(),
+    val folderPicker: FakeFolderPicker = FakeFolderPicker(),
+    val imagePicker: FakeImagePicker = FakeImagePicker(),
 ) {
+    val settings = SettingsHolder(config, scope)
+    val library =
+        LibraryViewModel(db.books, db.progress, settings, folderPicker, FakeStatusSource(), scope)
     private val recorder =
         ProgressRecorder(player, RepositoryProgressSink(db.progress, db.books), scope)
-    private val settings = SettingsHolder(config, scope)
-    private val library = LibraryViewModel(db.books, config, picker, FakeStatusSource(), scope)
-    private val playerModel =
+    val playerModel =
         PlayerViewModel(player, db.books, db.progress, recorder, SleepTimer(player, scope), scope)
-    private val bookmarks = BookmarkViewModel(db.bookmarks, player, recorder, scope)
-    private val chapters = ChapterViewModel(player, recorder, settings, scope)
+    private val all =
+        AppViewModels(
+            library,
+            playerModel,
+            BookmarkViewModel(db.bookmarks, player, recorder, scope),
+            ChapterViewModel(player, recorder, settings, scope),
+            settings,
+            ArtViewModel(art, imagePicker, scope),
+        )
 
     init {
         recorder.start()
     }
 
     @Composable
-    fun Content() = App(library, playerModel, bookmarks, chapters)
+    fun Content() = App(all)
 }

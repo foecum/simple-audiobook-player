@@ -3,6 +3,7 @@ package sap.desktop.ui
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -22,6 +23,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -31,31 +33,28 @@ class PlayerViewModelTest {
     @AfterTest
     fun close() = db.close()
 
-    private fun kotlinx.coroutines.test.TestScope.viewModel(): PlayerViewModel {
+    private fun TestScope.viewModel(): PlayerViewModel {
         val player = FakePlayer(backgroundScope, tickMs = 100)
         val sink = RepositoryProgressSink(db.progress, db.books)
         val recorder = ProgressRecorder(player, sink, backgroundScope)
         recorder.start()
-        return PlayerViewModel(
-            player,
-            db.books,
-            db.progress,
-            recorder,
-            SleepTimer(player, backgroundScope),
-            backgroundScope,
-        )
+        val timer = SleepTimer(player, backgroundScope)
+        return PlayerViewModel(player, db.books, db.progress, recorder, timer, backgroundScope)
     }
 
     private suspend fun PlayerViewModel.await(condition: (PlayerUiState) -> Boolean) =
         withTimeout(WAIT_MS) { state.first(condition) }
 
+    private suspend fun PlayerViewModel.openAndWait(id: String): PlayerUiState {
+        open(id)
+        return await { it.book?.id == id }
+    }
+
     @Test
     fun opensABookPausedAtTheStart() =
         runTest(UnconfinedTestDispatcher()) {
             db.books.upsert(testBook("a", title = "Alpha"))
-            val vm = viewModel()
-            vm.open("a")
-            val state = vm.await { it.book != null }
+            val state = viewModel().openAndWait("a")
             assertEquals("Alpha", state.book?.title)
             assertEquals(0, state.playback.positionMs)
             assertFalse(state.isPlaying)
@@ -66,9 +65,7 @@ class PlayerViewModelTest {
         runTest(UnconfinedTestDispatcher()) {
             db.books.upsert(testBook("a"))
             db.progress.save("a", 12_000, 1.0f)
-            val vm = viewModel()
-            vm.open("a")
-            assertEquals(12_000, vm.await { it.book != null }.playback.positionMs)
+            assertEquals(12_000, viewModel().openAndWait("a").playback.positionMs)
         }
 
     @Test
@@ -76,7 +73,7 @@ class PlayerViewModelTest {
         runTest(UnconfinedTestDispatcher()) {
             val vm = viewModel()
             vm.open("missing")
-            assertEquals(null, vm.state.value.book)
+            assertNull(vm.state.value.book)
         }
 
     @Test
@@ -84,8 +81,7 @@ class PlayerViewModelTest {
         runTest(UnconfinedTestDispatcher()) {
             db.books.upsert(testBook("a"))
             val vm = viewModel()
-            vm.open("a")
-            vm.await { it.book != null }
+            vm.openAndWait("a")
             vm.togglePlay()
             assertTrue(vm.await { it.isPlaying }.isPlaying)
             vm.togglePlay()
@@ -103,22 +99,9 @@ class PlayerViewModelTest {
         runTest(UnconfinedTestDispatcher()) {
             db.books.upsert(testBook("a"))
             val vm = viewModel()
-            vm.open("a")
-            vm.await { it.book != null }
+            vm.openAndWait("a")
             vm.seekTo(30_000)
             assertEquals(30_000, vm.await { it.playback.positionMs == 30_000L }.playback.positionMs)
-        }
-
-    @Test
-    fun closingStopsPlayback() =
-        runTest(UnconfinedTestDispatcher()) {
-            db.books.upsert(testBook("a"))
-            val vm = viewModel()
-            vm.open("a")
-            vm.await { it.book != null }
-            vm.togglePlay()
-            vm.close()
-            assertEquals(PlaybackState.PAUSED, vm.state.value.playback.state)
         }
 
     @Test
@@ -126,34 +109,70 @@ class PlayerViewModelTest {
         runTest(UnconfinedTestDispatcher()) {
             db.books.upsert(testBook("a"))
             val vm = viewModel()
-            vm.open("a")
-            vm.await { it.book != null }
+            vm.openAndWait("a")
             vm.seekTo(30_000)
             vm.seekFinished()
             assertEquals(30_000, db.progress.get("a")?.positionMs)
         }
 
     @Test
-    fun leavingTheScreenSavesThePosition() =
+    fun skipMovesBySecondsAndSavesWhereThatLands() =
         runTest(UnconfinedTestDispatcher()) {
             db.books.upsert(testBook("a"))
             val vm = viewModel()
-            vm.open("a")
-            vm.await { it.book != null }
-            vm.seekTo(12_000)
-            vm.close()
-            assertEquals(12_000, db.progress.get("a")?.positionMs)
+            vm.openAndWait("a")
+            vm.skip(30_000)
+            assertEquals(30_000, vm.state.value.playback.positionMs)
+            vm.skip(-10_000)
+            assertEquals(20_000, db.progress.get("a")?.positionMs)
         }
 
     @Test
-    fun openingWithoutListeningWritesNoProgress() =
+    fun skippingBackNeverGoesBeforeTheStart() =
         runTest(UnconfinedTestDispatcher()) {
             db.books.upsert(testBook("a"))
             val vm = viewModel()
+            vm.openAndWait("a")
+            vm.skip(-30_000)
+            assertEquals(0, vm.state.value.playback.positionMs)
+        }
+
+    @Test
+    fun switchingBooksSavesWhereTheOldOneWasLeft() =
+        runTest(UnconfinedTestDispatcher()) {
+            db.books.upsert(testBook("a"))
+            db.books.upsert(testBook("b"))
+            val vm = viewModel()
+            vm.openAndWait("a")
+            vm.seekTo(12_000)
+            vm.openAndWait("b")
+            assertEquals(12_000, db.progress.get("a")?.positionMs)
+            assertNull(db.progress.get("b"))
+        }
+
+    @Test
+    fun switchingBooksPausesAndCancelsTheSleepTimer() =
+        runTest(UnconfinedTestDispatcher()) {
+            db.books.upsert(testBook("a"))
+            db.books.upsert(testBook("b"))
+            val vm = viewModel()
+            vm.openAndWait("a")
+            vm.togglePlay()
+            vm.startSleepTimer(30)
+            vm.openAndWait("b")
+            assertFalse(vm.state.value.isPlaying)
+            assertEquals(SleepTimerState.Off, vm.state.value.sleepTimer)
+        }
+
+    @Test
+    fun openingTheOpenBookAgainChangesNothing() =
+        runTest(UnconfinedTestDispatcher()) {
+            db.books.upsert(testBook("a"))
+            val vm = viewModel()
+            vm.openAndWait("a")
+            vm.seekTo(5_000)
             vm.open("a")
-            vm.await { it.book != null }
-            vm.close()
-            assertEquals(null, db.progress.get("a"))
+            assertEquals(5_000, vm.state.value.playback.positionMs)
         }
 
     @Test
@@ -163,33 +182,20 @@ class PlayerViewModelTest {
             db.books.setCompleted("a", true)
             db.progress.save("a", 60_000, 1.0f)
             val vm = viewModel()
-            vm.open("a")
-            assertEquals(0, vm.await { it.book != null }.playback.positionMs)
+            assertEquals(0, vm.openAndWait("a").playback.positionMs)
             assertEquals(false, db.books.get("a")?.completed)
+            assertEquals(0, db.progress.get("a")?.positionMs)
         }
 
     @Test
-    fun startingTheSleepTimerShowsTheCountdown() =
+    fun startingAndCancellingTheSleepTimerShowsTheCountdown() =
         runTest(UnconfinedTestDispatcher()) {
             db.books.upsert(testBook("a"))
             val vm = viewModel()
-            vm.open("a")
-            vm.await { it.book != null }
+            vm.openAndWait("a")
             vm.startSleepTimer(15)
             assertEquals(SleepTimerState.Running(15 * 60_000L), vm.state.value.sleepTimer)
             vm.cancelSleepTimer()
-            assertEquals(SleepTimerState.Off, vm.state.value.sleepTimer)
-        }
-
-    @Test
-    fun leavingTheScreenCancelsTheSleepTimer() =
-        runTest(UnconfinedTestDispatcher()) {
-            db.books.upsert(testBook("a"))
-            val vm = viewModel()
-            vm.open("a")
-            vm.await { it.book != null }
-            vm.startSleepTimer(30)
-            vm.close()
             assertEquals(SleepTimerState.Off, vm.state.value.sleepTimer)
         }
 

@@ -41,3 +41,9 @@ On first launch the app asks for your audiobook folder; each sub-folder holding 
 one book. Settings are stored in `~/.config/simple-audiobook-player/settings.json` and the
 library database in `~/.local/share/simple-audiobook-player/`. Books are played through VLC; your position is saved
 while you listen.
+
+The window adapts to its width: wide windows show chapters, the player and your books side by
+side; narrower ones fold the chapters under the player, and narrow ones show one page at a time.
+Click the cover of the playing book for a full-window player. Covers come from the book folder,
+from the audio files' tags, or from an image you choose (Art button); nothing is downloaded and
+nothing leaves your machine. Pick Light, Dark or System and an accent colour from the Theme menu.

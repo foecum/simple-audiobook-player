@@ -197,27 +197,78 @@ command for the distro (from `/etc/os-release`), which can be selected and copie
 
 ## Desktop app (`composeApp`)
 
-- **Screens.** `LibraryScreen` lists the active books (sorted by title) with the state of the
-  library folder; tapping one opens `PlayerScreen`. There is no navigation library: `App` holds
-  one boolean. Going back pauses playback (there is no mini-player yet).
+### Layout
+
+One main screen replaces the old Library and Player screens. `layoutFor(width)` picks the layout
+from the window width, so panes appear and disappear as it is resized:
+
+| Width        | Layout      | Contents                                                              |
+|--------------|-------------|-----------------------------------------------------------------------|
+| 1100 dp up   | Three panes | Chapters and bookmarks, player, books                                  |
+| 720–1099 dp  | Two panes   | Player with chapters and bookmarks under it, books                     |
+| under 720 dp | One pane    | Library, Playing or Chapters page, a compact bar, bottom navigation    |
+
+State that must survive a resize lives above the layout switch: the open book and playback (in
+the view models), the search text, and the current page and immersive flag (in `MainScreen`).
+The window's minimum size is 360×560 dp. Long titles wrap to two lines and then truncate; the
+scrollable player keeps every control reachable on short windows.
+
+- **Books pane.** Search (title or author), a folder header with scan status, a thumbnails/list
+  toggle (saved as the device-local `libraryView`), and filter chips: All, In progress, Not
+  started, Completed. All shows the shelves: *In progress* (saved progress past the start,
+  newest listening first), *Not started* (newest added first) and *Completed* (collapsed by
+  default, most recently finished first). `groupBooks` is a pure function over the books, the
+  progress rows (`ProgressRepository.observeAll`) and the query. A tile is the cover with a
+  translucent caption band, and a thin progress line.
+- **Opening a book** (`PlayerViewModel.open`) pauses the current one, cancels the sleep timer,
+  flushes progress (so the book you leave keeps its place), then loads the new one paused at its
+  saved position. Opening the book that is already open does nothing. A finished book starts over,
+  is no longer finished, and its saved progress is reset to 0. Playback continues while you browse.
+- **Player pane.** Art in a rounded frame, title, author, chapter line, seek bar, transport
+  (previous chapter, −30 s, play/pause, +30 s, next chapter) and the sleep timer, bookmark and art
+  buttons. Controls expose descriptions ("Play", "Pause", …) for accessibility.
+- **Immersive player.** Clicking the art of the loaded book covers the whole window with the same
+  controls over a blurred, darkened copy of the art (a tint of the tile colour if there is none).
+  Escape, the back button, or a click on the art closes it; playback never stops. Below 600 dp the
+  card stacks vertically. It is an in-window overlay, not OS fullscreen.
+
+### Art (local only)
+
+`LibraryArtStore` finds a book's art in this order: an image the user chose (copied to
+`<data dir>/covers/<bookId>.<ext>`, so the library folder is never touched), the cover image
+beside the book (`BookArt.folderCover`, the scanner's rule), art embedded in the first audio file
+(`BookArt.embedded`), else a coloured tile with the book's initial. Images are decoded off the UI
+thread, scaled down to what is needed, and kept in a 200-entry in-memory cache; the cache key
+includes a version that bumps whenever art is chosen or cleared. Nothing is downloaded.
+Embedded art is read from the tags each session; it is not written to disk.
+
+### Themes
+
+`Theme` (System, Light, Dark) and `Accent` (Purple, Teal, Coral, Blue, Green, Glass) are synced
+settings; `ambientBackground` optionally tints the window with the playing book's art. `Glass` is
+always dark and has translucent-looking panels. Palettes are hand-picked (every primary/on-primary
+pair is tested for 4.5:1 contrast). The theme menu in the title bar changes them at once.
+
+### Settings and platform seams
+
+- **`SettingsHolder`** is the single owner of `Settings` while the app runs: everything reads from
+  it without suspending, and changes go through `updateSynced` (bumps `updatedAt`) or
+  `updateLocal` (library folder, library view: does not), which save to disk in order.
+  `JsonConfigStore` ignores unknown keys and defaults new ones, so settings files from older
+  versions still load.
+- **Seams.** `ConfigStore`, `FolderPicker`, `ImagePicker`, `ArtStore` and `LibraryStatusSource`
+  are interfaces in `commonMain` (so view models stay portable and testable); the JVM
+  implementations are `JsonConfigStore`, `SwingFolderPicker`, `SwingImagePicker`,
+  `LibraryArtStore` and `WatcherStatusSource`.
 - **View models** are plain classes with an injected `CoroutineScope`, exposing a `StateFlow` of
-  immutable UI state. `LibraryViewModel` combines the database flow, the saved library root and
-  the watcher status; `PlayerViewModel` combines the open book with `Player.state`.
-- **Platform seams.** `ConfigStore`, `FolderPicker` and `LibraryStatusSource` are interfaces in
-  `commonMain` (so view models stay portable and testable); the JVM implementations are
-  `JsonConfigStore`, `SwingFolderPicker` and `WatcherStatusSource`.
+  immutable UI state; `AppViewModels` bundles them for the main screen.
 - **Config.** Settings live in `settings.json` under the platform config dir
   (`$XDG_CONFIG_HOME` or `~/.config` on Linux). First launch generates the device id. An
   unparseable file is moved to `settings.json.corrupt` and replaced by defaults (logged).
   The database lives under the data dir (`$XDG_DATA_HOME` or `~/.local/share`).
-- **First run.** With no library root saved the library screen asks for a folder; the choice is
-  saved, and the watcher starts on it. "Change folder" does the same later.
 - **DI.** One Koin module (`di/AppModule.kt`, JVM) wires everything; the app scope runs on
   `Dispatchers.Main` and logs uncaught errors.
-- **Settings loading.** `ConfigStore` serializes loads and saves with a mutex, so two startup
-  loads on a first launch cannot invent two device ids.
-- **Not yet.** The library shows no progress bars; covers, a settings screen and
-  background playback after leaving the player screen come later.
+- **Not yet.** The waveform (Task 7c), a settings screen, and a volume control.
 
 ### Logging
 

@@ -32,6 +32,7 @@ kotlin {
         jvmTest.dependencies {
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.compose.ui.test)
+            implementation(libs.jaudiotagger)
         }
     }
 }

@@ -10,6 +10,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import sap.desktop.database.Clock
+import sap.desktop.model.Accent
+import sap.desktop.model.LibraryView
 import sap.desktop.model.Settings
 import sap.desktop.model.SyncBackendType
 import sap.desktop.model.Theme
@@ -27,7 +29,13 @@ internal class JsonConfigStore(
     private val clock: Clock = Clock.System,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ConfigStore {
-    private val json = Json { prettyPrint = true }
+    // Files written by older versions lack newer fields; unknown ones are ignored, not fatal.
+    private val json =
+        Json {
+            prettyPrint = true
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        }
 
     // Two first-launch loads must not each invent a device id.
     private val lock = Mutex()
@@ -89,6 +97,9 @@ private data class StoredSettings(
     val syncPath: String?,
     val deviceId: String,
     val updatedAt: Long,
+    val accent: Accent = Accent.PURPLE,
+    val ambientBackground: Boolean = false,
+    val libraryView: LibraryView = LibraryView.THUMBNAILS,
 ) {
     fun toModel() =
         Settings(
@@ -104,6 +115,9 @@ private data class StoredSettings(
             syncPath,
             deviceId,
             updatedAt,
+            accent,
+            ambientBackground,
+            libraryView,
         )
 
     companion object {
@@ -121,6 +135,9 @@ private data class StoredSettings(
                 s.syncPath,
                 s.deviceId,
                 s.updatedAt,
+                s.accent,
+                s.ambientBackground,
+                s.libraryView,
             )
     }
 }

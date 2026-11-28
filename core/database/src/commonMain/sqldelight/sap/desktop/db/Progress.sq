@@ -8,6 +8,9 @@ CREATE TABLE progress (
 selectByBookId:
 SELECT * FROM progress WHERE book_id = :bookId;
 
+selectAll:
+SELECT * FROM progress;
+
 selectChangedSince:
 SELECT * FROM progress WHERE updated_at > :since ORDER BY updated_at;
 

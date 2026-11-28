@@ -2,51 +2,67 @@ package sap.desktop.platform
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import sap.desktop.database.Clock
 import sap.desktop.model.Settings
 import sap.desktop.playback.AutoRewind
-import kotlin.concurrent.Volatile
 
 /**
- * The settings the player reads while playing, available without suspending. Until the file has
- * loaded the defaults apply. Only "stop at end of chapter" can be changed so far; the settings
- * screen comes later.
+ * The one owner of the user's [Settings] while the app runs. Everything reads them from here
+ * (without suspending) and changes them through [updateSynced] or [updateLocal], which save to
+ * disk. Until the file has loaded, [settings] is null and the defaults apply.
  */
 internal class SettingsHolder(
     private val config: ConfigStore,
     private val scope: CoroutineScope,
     private val clock: Clock = Clock.System,
 ) {
-    @Volatile
-    private var loaded: Settings? = null
+    private val current = MutableStateFlow<Settings?>(null)
+    private val saving = Mutex()
 
-    private val stopFlow = MutableStateFlow(false)
+    val settings: StateFlow<Settings?> = current.asStateFlow()
 
     /** Whether playback pauses at the end of each chapter. */
-    val stopAtChapterEndFlow: StateFlow<Boolean> = stopFlow.asStateFlow()
+    val stopAtChapterEndFlow: StateFlow<Boolean> =
+        current.map { it?.stopAtChapterEnd ?: false }.stateIn(scope, SharingStarted.Eagerly, false)
 
     init {
-        scope.launch {
-            val settings = config.load()
-            loaded = settings
-            stopFlow.value = settings.stopAtChapterEnd
-        }
+        scope.launch { current.value = config.load() }
     }
 
     fun autoRewind(): AutoRewind =
-        loaded?.let { AutoRewind(it.autoRewindThresholdMs, it.autoRewindMs) } ?: AutoRewind.DEFAULT
+        current.value?.let { AutoRewind(it.autoRewindThresholdMs, it.autoRewindMs) }
+            ?: AutoRewind.DEFAULT
 
-    fun stopAtChapterEnd(): Boolean = stopFlow.value
+    fun stopAtChapterEnd(): Boolean = stopAtChapterEndFlow.value
 
-    fun setStopAtChapterEnd(enabled: Boolean) {
-        stopFlow.value = enabled
+    fun setStopAtChapterEnd(enabled: Boolean) = updateSynced { it.copy(stopAtChapterEnd = enabled) }
+
+    /** Changes a setting that syncs to other devices, so `updatedAt` is bumped. */
+    fun updateSynced(change: (Settings) -> Settings) = update(synced = true, change)
+
+    /** Changes a device-local setting; `updatedAt` stays, so nothing is pushed for it. */
+    fun updateLocal(change: (Settings) -> Settings) = update(synced = false, change)
+
+    private fun update(
+        synced: Boolean,
+        change: (Settings) -> Settings,
+    ) {
         scope.launch {
-            val saved = config.load().copy(stopAtChapterEnd = enabled, updatedAt = clock.nowMs())
-            config.save(saved)
-            loaded = saved
+            val base = current.filterNotNull().first()
+            val changed = change(base)
+            val next = if (synced) changed.copy(updatedAt = clock.nowMs()) else changed
+            current.value = next
+            saving.withLock { config.save(next) }
         }
     }
 }
