@@ -1,4 +1,4 @@
-# AGENTS.md — Voice Desktop (Kotlin Multiplatform Audiobook Player)
+# AGENTS.md — Simple Audiobook Player (Kotlin Multiplatform Audiobook Player)
 
 This file is the single source of truth for any AI coding agent (DeepSeek Harness,
 Claude Code, Cursor, Aider, etc.) working on this repository. Read it fully before
@@ -8,7 +8,7 @@ writing any code. Ambiguity in this file is a bug in this file — flag it, don'
 
 ## 1. Project Summary
 
-**Voice Desktop** is a cross-platform, local-first audiobook player inspired by the
+**Simple Audiobook Player** is a cross-platform, local-first audiobook player inspired by the
 Android app *Voice Audiobook Player* by Paul Woitaschek. Linux is the primary target
 platform for the first release; macOS and Windows follow. Mobile targets are out of
 scope for v1 but the shared code layer must not preclude them later.
@@ -64,7 +64,7 @@ dialog with the install command for the user's distro. Never crash silently.
 ## 3. Repository Layout (target)
 
 ```
-voice-desktop/
+simple-audiobook-player/
 ├── AGENTS.md
 ├── README.md
 ├── ARCHITECTURE.md
@@ -76,7 +76,7 @@ voice-desktop/
 ├── composeApp/                     # Compose Multiplatform application
 │   ├── build.gradle.kts
 │   └── src/
-│       ├── commonMain/kotlin/voice/desktop/
+│       ├── commonMain/kotlin/sap/desktop/
 │       │   ├── App.kt
 │       │   ├── di/
 │       │   ├── ui/
@@ -84,11 +84,11 @@ voice-desktop/
 │       │   │   ├── player/
 │       │   │   └── settings/
 │       │   └── platform/           # expect declarations
-│       ├── jvmMain/kotlin/voice/desktop/
+│       ├── jvmMain/kotlin/sap/desktop/
 │       │   ├── Main.kt             # desktop entry point
 │       │   └── platform/           # actual declarations (VLCJ, paths)
-│       └── commonTest/kotlin/voice/desktop/
-├── build-logic/                    # convention plugin `voice.kmp-module` (ktlint, detekt)
+│       └── commonTest/kotlin/sap/desktop/
+├── build-logic/                    # convention plugin `sap.kmp-module` (ktlint, detekt)
 ├── config/detekt/detekt.yml
 ├── core/                           # pure Kotlin business logic (no UI)
 │   ├── model/                      # Book, Chapter, Bookmark, Settings
@@ -99,7 +99,7 @@ voice-desktop/
 ├── sync-file/                      # file-based sync backend (v1)
 ├── sync-server-client/             # Ktor client backend (v2, stubbed)
 ├── packaging/
-│   └── voice-desktop.desktop
+│   └── simple-audiobook-player.desktop
 └── docs/
 ```
 
@@ -178,7 +178,7 @@ data class Settings(
 
 ## 5. SQLDelight Schema (authoritative)
 
-Put this in `core/database/src/commonMain/sqldelight/voice/desktop/db/`.
+Put this in `core/database/src/commonMain/sqldelight/sap/desktop/db/`.
 
 ```sql
 CREATE TABLE book (

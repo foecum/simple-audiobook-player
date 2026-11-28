@@ -1,5 +1,5 @@
 plugins {
-    id("voice.kmp-module")
+    id("sap.kmp-module")
     alias(libs.plugins.sqldelight)
 }
 
@@ -21,8 +21,8 @@ kotlin {
 
 sqldelight {
     databases {
-        create("VoiceDatabase") {
-            packageName.set("voice.desktop.db")
+        create("SapDatabase") {
+            packageName.set("sap.desktop.db")
             dialect(libs.sqldelight.dialect)
         }
     }

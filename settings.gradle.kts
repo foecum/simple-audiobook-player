@@ -15,7 +15,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "voice-desktop"
+rootProject.name = "simple-audiobook-player"
 
 include(
     ":composeApp",

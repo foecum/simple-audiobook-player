@@ -1,7 +1,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
-    id("voice.kmp-module")
+    id("sap.kmp-module")
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
 }
@@ -29,10 +29,10 @@ kotlin {
 
 compose.desktop {
     application {
-        mainClass = "voice.desktop.MainKt"
+        mainClass = "sap.desktop.MainKt"
         nativeDistributions {
             targetFormats(TargetFormat.Deb, TargetFormat.AppImage)
-            packageName = "voice-desktop"
+            packageName = "simple-audiobook-player"
             packageVersion = "0.1.0"
         }
     }

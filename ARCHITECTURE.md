@@ -5,8 +5,8 @@ decisions that the spec leaves open.
 
 ## Persistence (`core:database`)
 
-- Schema lives in `core/database/src/commonMain/sqldelight/voice/desktop/db/*.sq`, one file
-  per table, matching AGENTS.md §5. SQLDelight generates `VoiceDatabase`.
+- Schema lives in `core/database/src/commonMain/sqldelight/sap/desktop/db/*.sq`, one file
+  per table, matching AGENTS.md §5. SQLDelight generates `SapDatabase`.
 - `DatabaseFactory.open(path)` (JVM) creates or migrates the file via SQLDelight's
   `user_version` handling and sets `journal_mode=WAL` and `foreign_keys=true` on **every
   connection** as JDBC properties. AGENTS.md §5 suggested an `afterVersion` migration for WAL;

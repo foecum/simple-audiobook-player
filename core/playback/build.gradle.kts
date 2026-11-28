@@ -1,5 +1,5 @@
 plugins {
-    id("voice.kmp-module")
+    id("sap.kmp-module")
 }
 
 kotlin {

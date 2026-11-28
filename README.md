@@ -1,4 +1,4 @@
-# Voice Desktop
+# Simple Audiobook Player
 
 A local-first, cross-platform audiobook player written in Kotlin Multiplatform,
 inspired by *Voice Audiobook Player* by Paul Woitaschek. Linux is the first target.
@@ -31,5 +31,5 @@ See [AGENTS.md](AGENTS.md) for the full specification.
 | `sync-file` | File-based sync backend (v1) |
 | `sync-server-client` | Server sync backend (v2, stubbed) |
 
-Shared build configuration lives in `build-logic/` (`voice.kmp-module` convention plugin).
+Shared build configuration lives in `build-logic/` (`sap.kmp-module` convention plugin).
 Dependency versions are in `gradle/libs.versions.toml`.
