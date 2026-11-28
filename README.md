@@ -7,7 +7,7 @@ See [AGENTS.md](AGENTS.md) for the full specification.
 ## Requirements
 
 - JDK 21 or newer (Gradle uses a JDK 21 toolchain for compilation)
-- Linux packages for playback (needed from the playback task onward):
+- LibVLC 3 (required to play; the app shows an install hint if it is missing):
   - Debian/Ubuntu: `sudo apt install libvlc-dev vlc-plugin-base`
   - Fedora: `sudo dnf install vlc-devel`
 
@@ -39,5 +39,5 @@ Dependency versions are in `gradle/libs.versions.toml`.
 
 On first launch the app asks for your audiobook folder; each sub-folder holding audio files is
 one book. Settings are stored in `~/.config/simple-audiobook-player/settings.json` and the
-library database in `~/.local/share/simple-audiobook-player/`. Playback is simulated until the
-VLC backend lands (Task 5): the player screen moves its position but makes no sound.
+library database in `~/.local/share/simple-audiobook-player/`. Books are played through VLC; your position is saved
+while you listen.

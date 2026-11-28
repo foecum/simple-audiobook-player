@@ -387,7 +387,7 @@ Build in this order unless told otherwise. Tick a box only when the task meets �
       triggering `LibraryService.sync`; handle root unmount and recursive registration.
 - [x] 4. Minimal Compose app: library list → open book → player screen with play/pause,
       wired to a `Player` interface with a fake implementation.
-- [ ] 5. `core/playback` VLCJ implementation; position callbacks; progress debounce.
+- [x] 5. `core/playback` VLCJ implementation; position callbacks; progress debounce.
 - [ ] 6. Auto-rewind, sleep timer, bookmarks (DB + UI).
 - [ ] 7. Chapters (VLCJ chapter enumeration + UI).
 - [ ] 8. Speed control, volume boost, skip silence (skip-silence last; may ship as

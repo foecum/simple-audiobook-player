@@ -8,6 +8,7 @@ composeMaterial3 = "1.9.0"
 sqldelight = "2.4.1"
 jaudiotagger = "3.0.1"
 napier = "2.7.1"
+vlcj = "4.12.1"
 koin = "4.1.0"
 serialization = "1.9.0"
 
@@ -30,6 +31,7 @@ sqldelight-coroutines = { module = "app.cash.sqldelight:coroutines-extensions", 
 sqldelight-dialect = { module = "app.cash.sqldelight:sqlite-3-35-dialect", version.ref = "sqldelight" }
 
 jaudiotagger = { module = "net.jthink:jaudiotagger", version.ref = "jaudiotagger" }
+vlcj = { module = "uk.co.caprica:vlcj", version.ref = "vlcj" }
 napier = { module = "io.github.aakira:napier", version.ref = "napier" }
 
 # Plugin artifacts used by build-logic

@@ -9,6 +9,9 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.napier)
         }
+        jvmMain.dependencies {
+            implementation(libs.vlcj)
+        }
         commonTest.dependencies {
             implementation(libs.kotlinx.coroutines.test)
         }

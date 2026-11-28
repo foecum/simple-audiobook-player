@@ -23,6 +23,7 @@ internal fun PlayerScreen(
     state: PlayerUiState,
     onTogglePlay: () -> Unit,
     onSeek: (Long) -> Unit,
+    onSeekFinished: () -> Unit,
     onBack: () -> Unit,
 ) {
     val book = state.book
@@ -42,10 +43,18 @@ internal fun PlayerScreen(
         Slider(
             value = state.playback.positionMs.toFloat(),
             onValueChange = { onSeek(it.toLong()) },
+            onValueChangeFinished = onSeekFinished,
             valueRange = 0f..(duration ?: 1L).toFloat(),
             enabled = duration != null,
             modifier = Modifier.fillMaxWidth().testTag("seekBar"),
         )
+        state.playback.error?.let { message ->
+            Text(
+                message,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag("playerError"),
+            )
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatTime(state.playback.positionMs), modifier = Modifier.testTag("position"))
             Text(duration?.let { formatTime(it) } ?: "")
@@ -55,7 +64,11 @@ internal fun PlayerScreen(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Button(onClick = onTogglePlay, modifier = Modifier.testTag("playPause")) {
+            Button(
+                onClick = onTogglePlay,
+                enabled = state.canPlay,
+                modifier = Modifier.testTag("playPause"),
+            ) {
                 Text(if (state.isPlaying) "Pause" else "Play")
             }
         }

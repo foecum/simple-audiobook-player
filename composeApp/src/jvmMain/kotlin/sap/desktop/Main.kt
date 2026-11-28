@@ -4,22 +4,60 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import io.github.aakira.napier.DebugAntilog
 import io.github.aakira.napier.Napier
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.koin.core.context.startKoin
 import sap.desktop.database.AppDatabase
 import sap.desktop.di.appModule
+import sap.desktop.playback.LibVlc
 import sap.desktop.playback.Player
+import sap.desktop.playback.ProgressRecorder
+import sap.desktop.ui.MissingLibVlcScreen
 import sap.desktop.ui.library.LibraryViewModel
 import sap.desktop.ui.player.PlayerViewModel
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Paths
+
+private const val OS_RELEASE = "/etc/os-release"
 
 fun main() {
     Napier.base(DebugAntilog())
+    if (LibVlc.isAvailable()) runApp() else showMissingLibVlc()
+}
+
+private fun showMissingLibVlc() {
+    val osRelease =
+        try {
+            Files.readString(Paths.get(OS_RELEASE))
+        } catch (e: IOException) {
+            Napier.d("No $OS_RELEASE to read", e)
+            null
+        }
+    val hint = LibVlc.installHint(osRelease, System.getProperty("os.name"))
+    Napier.e("LibVLC not found. $hint")
+    application {
+        Window(onCloseRequest = ::exitApplication, title = APP_TITLE) {
+            MissingLibVlcScreen(installHint = hint, onQuit = ::exitApplication)
+        }
+    }
+}
+
+private fun runApp() {
     val koin = startKoin { modules(appModule) }.koin
+    val recorder = koin.get<ProgressRecorder>().also { it.start() }
     application {
         Window(
             onCloseRequest = {
-                koin.get<Player>().close()
-                koin.get<AppDatabase>().close()
-                exitApplication()
+                // Save the position before the database closes; quitting must not lose progress.
+                koin.get<CoroutineScope>().launch {
+                    koin.get<Player>().pause()
+                    recorder.flush()
+                    recorder.stop()
+                    koin.get<Player>().close()
+                    koin.get<AppDatabase>().close()
+                    exitApplication()
+                }
             },
             title = APP_TITLE,
         ) {

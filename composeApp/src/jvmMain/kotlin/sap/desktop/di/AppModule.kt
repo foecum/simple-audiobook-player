@@ -9,6 +9,7 @@ import org.koin.dsl.module
 import sap.desktop.database.AppDatabase
 import sap.desktop.database.DatabaseFactory
 import sap.desktop.database.DatabaseFile
+import sap.desktop.library.BookFiles
 import sap.desktop.library.LibraryScanner
 import sap.desktop.library.LibraryService
 import sap.desktop.library.LibraryWatcher
@@ -16,11 +17,17 @@ import sap.desktop.platform.AppPaths
 import sap.desktop.platform.ConfigStore
 import sap.desktop.platform.FolderPicker
 import sap.desktop.platform.JsonConfigStore
+import sap.desktop.platform.LibraryBookSource
 import sap.desktop.platform.LibraryStatusSource
+import sap.desktop.platform.RepositoryProgressSink
 import sap.desktop.platform.SwingFolderPicker
 import sap.desktop.platform.WatcherStatusSource
-import sap.desktop.playback.FakePlayer
+import sap.desktop.playback.BookSource
 import sap.desktop.playback.Player
+import sap.desktop.playback.ProgressRecorder
+import sap.desktop.playback.ProgressSink
+import sap.desktop.playback.TimelinePlayer
+import sap.desktop.playback.VlcEngine
 import sap.desktop.ui.library.LibraryViewModel
 import sap.desktop.ui.player.PlayerViewModel
 
@@ -47,7 +54,10 @@ internal val appModule =
         single<FolderPicker> { SwingFolderPicker() }
         single { LibraryService(LibraryScanner(), get()) }
         single<LibraryStatusSource> { WatcherStatusSource(LibraryWatcher(get<LibraryService>())) }
-        single<Player> { FakePlayer(get()) }
+        single<BookSource> { LibraryBookSource(get(), BookFiles()) }
+        single<Player> { TimelinePlayer(VlcEngine("--no-video"), get(), get()) }
+        single<ProgressSink> { RepositoryProgressSink(get(), get()) }
+        single { ProgressRecorder(get(), get(), get()) }
         single { LibraryViewModel(get(), get(), get(), get(), get()) }
-        single { PlayerViewModel(get(), get(), get(), get()) }
+        single { PlayerViewModel(get(), get(), get(), get(), get()) }
     }

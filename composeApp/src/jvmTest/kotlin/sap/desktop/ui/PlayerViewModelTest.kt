@@ -9,8 +9,10 @@ import kotlinx.coroutines.withTimeout
 import sap.desktop.database.AppDatabase
 import sap.desktop.database.Clock
 import sap.desktop.database.DatabaseFactory
+import sap.desktop.platform.RepositoryProgressSink
 import sap.desktop.playback.FakePlayer
 import sap.desktop.playback.PlaybackState
+import sap.desktop.playback.ProgressRecorder
 import sap.desktop.testBook
 import sap.desktop.ui.player.PlayerUiState
 import sap.desktop.ui.player.PlayerViewModel
@@ -27,13 +29,13 @@ class PlayerViewModelTest {
     @AfterTest
     fun close() = db.close()
 
-    private fun kotlinx.coroutines.test.TestScope.viewModel() =
-        PlayerViewModel(
-            FakePlayer(backgroundScope, tickMs = 100),
-            db.books,
-            db.progress,
-            backgroundScope,
-        )
+    private fun kotlinx.coroutines.test.TestScope.viewModel(): PlayerViewModel {
+        val player = FakePlayer(backgroundScope, tickMs = 100)
+        val sink = RepositoryProgressSink(db.progress, db.books)
+        val recorder = ProgressRecorder(player, sink, backgroundScope)
+        recorder.start()
+        return PlayerViewModel(player, db.books, db.progress, recorder, backgroundScope)
+    }
 
     private suspend fun PlayerViewModel.await(condition: (PlayerUiState) -> Boolean) =
         withTimeout(WAIT_MS) { state.first(condition) }
@@ -108,6 +110,53 @@ class PlayerViewModelTest {
             vm.togglePlay()
             vm.close()
             assertEquals(PlaybackState.PAUSED, vm.state.value.playback.state)
+        }
+
+    @Test
+    fun finishedSeekSavesThePosition() =
+        runTest(UnconfinedTestDispatcher()) {
+            db.books.upsert(testBook("a"))
+            val vm = viewModel()
+            vm.open("a")
+            vm.await { it.book != null }
+            vm.seekTo(30_000)
+            vm.seekFinished()
+            assertEquals(30_000, db.progress.get("a")?.positionMs)
+        }
+
+    @Test
+    fun leavingTheScreenSavesThePosition() =
+        runTest(UnconfinedTestDispatcher()) {
+            db.books.upsert(testBook("a"))
+            val vm = viewModel()
+            vm.open("a")
+            vm.await { it.book != null }
+            vm.seekTo(12_000)
+            vm.close()
+            assertEquals(12_000, db.progress.get("a")?.positionMs)
+        }
+
+    @Test
+    fun openingWithoutListeningWritesNoProgress() =
+        runTest(UnconfinedTestDispatcher()) {
+            db.books.upsert(testBook("a"))
+            val vm = viewModel()
+            vm.open("a")
+            vm.await { it.book != null }
+            vm.close()
+            assertEquals(null, db.progress.get("a"))
+        }
+
+    @Test
+    fun aFinishedBookStartsOverAndIsNoLongerFinished() =
+        runTest(UnconfinedTestDispatcher()) {
+            db.books.upsert(testBook("a"))
+            db.books.setCompleted("a", true)
+            db.progress.save("a", 60_000, 1.0f)
+            val vm = viewModel()
+            vm.open("a")
+            assertEquals(0, vm.await { it.book != null }.playback.positionMs)
+            assertEquals(false, db.books.get("a")?.completed)
         }
 
     private companion object {

@@ -11,6 +11,8 @@ public data class PlayerState(
     val positionMs: Long = 0,
     /** Null when the book's length is unknown. */
     val durationMs: Long? = null,
+    /** Why the book cannot be played, or null. Shown to the user as is. */
+    val error: String? = null,
 )
 
 /**

@@ -29,6 +29,7 @@ internal fun App(
                     state = state,
                     onTogglePlay = player::togglePlay,
                     onSeek = player::seekTo,
+                    onSeekFinished = player::seekFinished,
                     onBack = {
                         player.close()
                         playerOpen = false

@@ -101,10 +101,41 @@ does not follow. Matching by tag fingerprint would be a separate change.
 ## Playback (`core:playback`)
 
 `Player` is the only thing the UI talks to: `load`, `play`, `pause`, `seekTo`, and a
-`StateFlow<PlayerState>` (state, book id, position, duration). `FakePlayer` implements it with a
-ticking clock and no sound, following the §7 state machine; it is what the app uses until the
-VLCJ player (Task 5). `load` resets to `IDLE` at the given position and never autoplays. Playing
-a `COMPLETED` book restarts it from the beginning.
+`StateFlow<PlayerState>` (state, book id, position, duration, error). Positions are book-wide
+milliseconds.
+
+- **`TimelinePlayer`** is the real player. It lays a book's files end to end (`Timeline`), maps
+  a book-wide position to a file and an offset, starts the next file when one ends, and
+  enforces the §7 state machine. `load` leaves the player `IDLE` at the given position and
+  starts nothing; the engine is first used by `play`. Playing a `COMPLETED` book restarts it.
+  It is single-threaded: call it, and collect its scope, on the UI thread.
+- **`AudioEngine`** plays one file: `start(path, startMs)`, `resume`, `pause`, `seekTo`,
+  `stop`, and a flow of `EngineEvent`s (`TimeChanged`, `Ended`, `Failed`). Each `start` returns
+  an id and events carry it, so a late event from a file that was replaced is ignored.
+- **`VlcEngine`** is the vlcj implementation (`--no-video`). VLC's callbacks arrive on its own
+  threads and become flow emissions (`callbackFlow`); the player collects them on its scope.
+  Nothing calls VLC from inside a callback. `LibVlc.isAvailable()` must be true first.
+- **`BookSource`** supplies a book's files and durations. The app's implementation uses
+  `BookFiles` (core:library): a folder book is the non-`.m4b` audio files of the folder in
+  natural order (the scanner's own grouping), a single-file book is that file; durations come
+  from jaudiotagger. Unreadable files are skipped; a missing folder gives a message.
+- **Errors** never throw out of the player: an unavailable book or an engine failure is
+  published as `PlayerState.error`, and a failure during playback pauses.
+- **`FakePlayer`** is a silent clock used in tests of code above the player.
+
+### Progress
+
+`ProgressRecorder` watches `Player.state` and writes through a `ProgressSink`: at most once
+every 5 s while playing, at once on pause, and on completion (which also marks the book
+finished). `flush()` writes immediately; the app calls it when the seek bar is released, when
+leaving the player screen, and on quit (before the database closes). A position equal to the one
+already stored is not written, so just opening a book never touches the database. Speed is
+recorded as 1.0 until speed control exists.
+
+Opening a finished book starts it from the beginning and clears its finished mark.
+
+If LibVLC cannot be loaded at startup the app shows only an error window with the install
+command for the distro (from `/etc/os-release`), which can be selected and copied.
 
 ## Desktop app (`composeApp`)
 
@@ -125,8 +156,8 @@ a `COMPLETED` book restarts it from the beginning.
   saved, and the watcher starts on it. "Change folder" does the same later.
 - **DI.** One Koin module (`di/AppModule.kt`, JVM) wires everything; the app scope runs on
   `Dispatchers.Main` and logs uncaught errors.
-- **Not yet.** Progress is read when a book opens but nothing writes it until Task 5, so the
-  library shows no progress bars; covers, bookmarks and chapters come later.
+- **Not yet.** The library shows no progress bars; covers, bookmarks, chapters and
+  background playback after leaving the player screen come later.
 
 ### Logging
 
