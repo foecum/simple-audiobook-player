@@ -1,11 +1,14 @@
 # Simple Audiobook Player
 
 A local-first audiobook player for the desktop, written in Kotlin Multiplatform and inspired by
-*Voice Audiobook Player* by Paul Woitaschek. Linux is the first target. It plays your own audio
+*Voice Audiobook Player* by Paul Woitaschek. Linux is the first target (Windows and macOS can be [built from source](#build-from-source)). It plays your own audio
 files, remembers where you stopped in every book, and needs no account: no ads, no telemetry,
 nothing leaves your machine unless you choose to sync through a folder of your own.
 
 ![Simple Audiobook Player: chapters, the player and the book shelves side by side](docs/images/main-light.png)
+
+**[Download the .deb](https://github.com/foecum/simple-audiobook-player/releases/latest)** for
+Debian and Ubuntu, or see [Install](#install-debian-and-ubuntu).
 
 ## Features
 
@@ -54,31 +57,32 @@ The pictures show a made-up library and are produced from the real interface (se
 
 ## Install (Debian and Ubuntu)
 
-Build the package from source (there are no prebuilt downloads yet; you need JDK 21 or newer):
+**Download** the latest `.deb` from the
+[Releases page](https://github.com/foecum/simple-audiobook-player/releases/latest), or from a
+terminal:
 
 ```bash
-./gradlew :composeApp:packageDeb
+wget https://github.com/foecum/simple-audiobook-player/releases/download/v0.1.0/simple-audiobook-player_0.1.0_amd64.deb
 ```
 
-Then install it. This also installs LibVLC (`libvlc5` and `vlc-plugin-base`), which plays the
-audio:
+**Install** it. This also installs LibVLC (`libvlc5` and `vlc-plugin-base`), which plays the audio:
 
 ```bash
-sudo apt install ./composeApp/build/compose/binaries/main/deb/simple-audiobook-player_0.1.0_amd64.deb
+sudo apt install ./simple-audiobook-player_0.1.0_amd64.deb
 ```
 
 "Simple Audiobook Player" now appears in your Audio menu; the program itself is under
-`/opt/simple-audiobook-player`. To remove it:
+`/opt/simple-audiobook-player`. To **update**, download the newer `.deb` and install it the same
+way. To **remove** it:
 
 ```bash
 sudo apt remove simple-audiobook-player
 ```
 
-The package is built for the machine it is made on (Linux x86-64). Your settings and library
-database stay in your home folder when you uninstall.
+The package is for Linux on x86-64. Your settings and library database stay in your home folder
+when you uninstall.
 
-Not on Debian or Ubuntu? Run it from source (below), after installing LibVLC 3 (Fedora:
-`sudo dnf install vlc-devel`).
+Another distribution, or want to change the code? See [Build from source](#build-from-source).
 
 ## Using it
 
@@ -106,8 +110,13 @@ are shared with your other devices or belong to this device only:
 | Sync | This device only | Off or shared folder, "Sync now", status |
 | This device | This device only | The device id (read-only) |
 
-**Where things are stored.** Settings: `~/.config/simple-audiobook-player/settings.json`. The
-library database, covers and waveforms: `~/.local/share/simple-audiobook-player/`.
+**Where things are stored.**
+
+| System | Settings | Library database, covers, waveforms |
+|---|---|---|
+| Linux | `~/.config/simple-audiobook-player/` | `~/.local/share/simple-audiobook-player/` |
+| macOS | `~/Library/Application Support/simple-audiobook-player/` | the same folder |
+| Windows | `%APPDATA%\simple-audiobook-player\` | `%LOCALAPPDATA%\simple-audiobook-player\` |
 
 ## Sync
 
@@ -122,18 +131,68 @@ plain text, so anyone who can read the folder can read them. How it works, and i
 
 ## Build from source
 
-Requirements: JDK 21 or newer (Gradle uses a JDK 21 toolchain for compilation) and LibVLC 3,
-which the app needs to play (it shows an install hint if it is missing):
+You only need this to run the latest code, change it, or build a package for Windows or macOS.
+To just use the app on Debian or Ubuntu, [install the release](#install-debian-and-ubuntu) instead.
 
-- Debian/Ubuntu: `sudo apt install libvlc-dev vlc-plugin-base`
-- Fedora: `sudo dnf install vlc-devel`
+> **Platform status.** Linux is where the app is developed and tested. The Windows and macOS
+> builds are set up in the project but have not been run by the maintainer yet, so expect rough
+> edges there and please report them as issues.
+
+### Requirements
+
+| You need | Linux (Debian/Ubuntu) | Windows 10/11 | macOS |
+|---|---|---|---|
+| **JDK 21** | `sudo apt install openjdk-21-jdk` | `winget install EclipseAdoptium.Temurin.21.JDK` | `brew install --cask temurin@21` |
+| **VLC 3**, which plays the audio | `sudo apt install libvlc-dev vlc-plugin-base` | `winget install VideoLAN.VLC` or the installer from [videolan.org](https://www.videolan.org/vlc/) | `brew install --cask vlc` or the disk image from [videolan.org](https://www.videolan.org/vlc/) |
+| **Git**, to get the code | `sudo apt install git` | `winget install Git.Git` | `xcode-select --install` |
+
+Good to know:
+
+- **The JDK must be version 21.** Gradle compiles with a JDK 21 toolchain and does not download
+  one for you, so a newer JDK alone is not enough. Check with `java -version`; if several JDKs
+  are installed, Gradle finds the 21 one by itself.
+- **Gradle needs no install.** The project's wrapper (`gradlew`, `gradlew.bat`) fetches it on the
+  first run, together with all libraries, so the first build needs an internet connection and
+  takes a few minutes.
+- **VLC must be version 3.0.x**; VLC 4 is not supported yet. It must match your JDK's CPU type:
+  64-bit on Windows, and on a Mac with Apple silicon the Apple silicon build of VLC with an
+  `aarch64` JDK (an Intel VLC with an Intel JDK also works).
+- **Other Linux distributions:** Fedora `sudo dnf install java-21-openjdk-devel vlc-devel`, Arch
+  `sudo pacman -S jdk21-openjdk vlc`, openSUSE `sudo zypper install java-21-openjdk-devel vlc`.
+  If VLC is missing when the app starts, it shows a window with the command for your system.
+
+### Get the code and run it
 
 ```bash
-./gradlew :composeApp:run      # start the desktop app
-./gradlew check                # tests + ktlint + detekt in every module
-./gradlew ktlintFormat         # auto-format sources
-./gradlew :composeApp:packageDeb
+git clone https://github.com/foecum/simple-audiobook-player.git
+cd simple-audiobook-player
 ```
+
+Then start the app:
+
+| System | Command |
+|---|---|
+| Linux, macOS | `./gradlew :composeApp:run` |
+| Windows (PowerShell or Command Prompt) | `.\gradlew.bat :composeApp:run` |
+
+Run the tests and code checks (ktlint and detekt) with `./gradlew check`
+(`.\gradlew.bat check` on Windows); `./gradlew ktlintFormat` fixes formatting.
+
+### Build an installable package
+
+A package can only be built on the system it is for, with these extra tools:
+
+| System | Command | Extra tools | Result |
+|---|---|---|---|
+| Linux | `./gradlew :composeApp:packageDeb` | `dpkg-deb` (part of `dpkg`, already there on Debian and Ubuntu) | `composeApp/build/compose/binaries/main/deb/*.deb` |
+| Windows | `.\gradlew.bat :composeApp:packageMsi` | [WiX Toolset 3](https://wixtoolset.org/) on the `PATH` | `composeApp\build\compose\binaries\main\msi\*.msi` |
+| macOS | `./gradlew :composeApp:packageDmg` | Xcode command line tools (`xcode-select --install`) | `composeApp/build/compose/binaries/main/dmg/*.dmg` |
+
+All of them need VLC installed on the machine that runs the app; the packages do not bundle it
+(on Debian the `.deb` installs it for you). The Windows and macOS packages are not signed, so
+Windows SmartScreen or macOS Gatekeeper will warn on first start (on a Mac: right-click the app,
+then Open). The macOS package carries the version `1.0.0` because macOS does not accept a version
+starting with 0.
 
 ### Regenerating the screenshots
 
@@ -156,7 +215,7 @@ SAP_SCREENSHOTS=1 ./gradlew :composeApp:jvmTest --tests '*ScreenshotGenerator*'
 | `core:sync` | Sync engine, merge rules and backend interface |
 | `sync-file` | Folder-based sync backend (v1) |
 | `sync-server-client` | Server sync backend (v2, stubbed) |
-| `packaging` | Icons, desktop entry, `.deb` and AppImage inputs |
+| `packaging` | Icons (PNG, `.ico`, `.icns`), desktop entry, `.deb` and AppImage inputs |
 
 Shared build configuration lives in `build-logic/` (`sap.kmp-module` convention plugin).
 Dependency versions are in `gradle/libs.versions.toml`.

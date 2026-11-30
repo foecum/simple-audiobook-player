@@ -37,13 +37,23 @@ kotlin {
     }
 }
 
+val hostOs: org.gradle.internal.os.OperatingSystem =
+    org.gradle.internal.os.OperatingSystem
+        .current()
+
 compose.desktop {
     application {
         mainClass = "sap.desktop.MainKt"
-        // Lets the app name its window (see WindowClass), so the dock shows the right icon.
-        jvmArgs("--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED")
+        // Lets the app name its window (see WindowClass), so the dock shows the right icon. The
+        // X11 package exists only in Linux runtimes, so the option is for Linux only.
+        if (hostOs.isLinux) jvmArgs("--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED")
         nativeDistributions {
-            targetFormats(TargetFormat.Deb, TargetFormat.AppImage)
+            // A package can only be built on the system it is for.
+            when {
+                hostOs.isLinux -> targetFormats(TargetFormat.Deb, TargetFormat.AppImage)
+                hostOs.isMacOsX -> targetFormats(TargetFormat.Dmg)
+                else -> targetFormats(TargetFormat.Msi)
+            }
             packageName = "simple-audiobook-player"
             packageVersion = "0.1.0"
             description =
@@ -59,6 +69,20 @@ compose.desktop {
                 appCategory = "sound"
                 menuGroup = "Audio"
                 shortcut = true
+            }
+            macOS {
+                iconFile.set(project.file("../packaging/icons/simple-audiobook-player.icns"))
+                bundleID = "io.github.foecum.simpleaudiobookplayer"
+                dockName = "Simple Audiobook Player"
+                // macOS packages need a version that starts at 1 or higher.
+                dmgPackageVersion = "1.0.0"
+            }
+            windows {
+                iconFile.set(project.file("../packaging/icons/simple-audiobook-player.ico"))
+                menuGroup = "Simple Audiobook Player"
+                shortcut = true
+                perUserInstall = true
+                upgradeUuid = "87f9ad51-6ff4-4f48-9ca7-25071ee6dc67"
             }
         }
     }
