@@ -11,6 +11,29 @@ See [AGENTS.md](AGENTS.md) for the full specification.
   - Debian/Ubuntu: `sudo apt install libvlc-dev vlc-plugin-base`
   - Fedora: `sudo dnf install vlc-devel`
 
+## Install
+
+Build a package from source (there are no prebuilt downloads yet):
+
+```bash
+./gradlew :composeApp:packageDeb
+sudo apt install ./composeApp/build/compose/binaries/main/deb/simple-audiobook-player_0.1.0_amd64.deb
+```
+
+The `.deb` brings in LibVLC (`libvlc5`, `vlc-plugin-base`) itself and adds "Simple Audiobook
+Player" to the Audio menu. It installs under `/opt/simple-audiobook-player`.
+
+For other distributions, an AppImage (a single file you make executable and run) is built with:
+
+```bash
+./gradlew :composeApp:packageAppImageFile
+chmod +x composeApp/build/appimage/SimpleAudiobookPlayer-0.1.0-x86_64.AppImage
+```
+
+This needs [`appimagetool`](https://github.com/AppImage/appimagetool/releases) on your `PATH`.
+The AppImage does not contain LibVLC: install it as under Requirements (Fedora: `vlc-devel`).
+A package is made for the machine it is built on (Linux x86-64 only for now).
+
 ## Build
 
 ```bash

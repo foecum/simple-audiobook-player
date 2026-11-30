@@ -384,3 +384,26 @@ The full contract is in [SYNC.md](SYNC.md); in short:
 - Tests: merge rules, identity, wire format, engine and a randomized two-device convergence test
   in `core:sync` (in-memory fakes); backend layout, compaction, locking and damaged files in
   `sync-file`; two real databases syncing through a real folder in `TwoDeviceSyncTest`.
+
+## Packaging (`composeApp`, `packaging/`)
+
+- **`.deb`.** `packageDeb` (Compose Desktop, which runs jpackage) builds a runtime image with
+  only the JRE modules the app needs (`modules(...)` in `composeApp/build.gradle.kts`; re-run
+  `suggestRuntimeModules` when dependencies change) and installs under
+  `/opt/simple-audiobook-player`. The `Depends` list is what jpackage finds plus `libvlc5` and
+  `vlc-plugin-base`: LibVLC is never bundled, as AGENTS.md §2 says. jpackage's own menu entry is
+  poor (lower-case name, an invalid category), so a step after `packageDeb` unpacks the `.deb`,
+  puts `packaging/simple-audiobook-player.desktop` in place (with the installed `Exec` and `Icon`
+  paths) and packs it again with `dpkg-deb`, which therefore must be installed to build a `.deb`.
+- **AppImage.** In the Compose plugin `packageAppImage` only makes an app *folder*.
+  `assembleAppDir` lays that folder out as an AppDir (`AppRun`, the entry, the 512 px icon) and
+  `packageAppImageFile` wraps it with `appimagetool`, which is not a dependency and fails with
+  instructions when missing. Neither task is part of `check`, so `check` stays offline.
+- **Window class.** The entry's `StartupWMClass` is `simple-audiobook-player`. Java would name the
+  X11 window `java-lang-Thread`, so `WindowClass` sets the toolkit's class at start-up through
+  reflection (needs `--add-opens java.desktop/sun.awt.X11=ALL-UNNAMED`, passed by the launcher
+  via `jvmArgs`). If that fails the app runs normally and only the dock icon is generic.
+- **Checks.** `PackagingTest` keeps the entry, the package name, the icon, the window class and
+  `AppRun` consistent and runs `desktop-file-validate` when installed. `VersionTest` ties the
+  packaged version to the one in About.
+

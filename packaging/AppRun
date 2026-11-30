@@ -1,0 +1,4 @@
+#!/bin/sh
+# Entry point of the AppImage: starts the bundled app, whichever folder it was unpacked to.
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/opt/simple-audiobook-player/bin/simple-audiobook-player" "$@"

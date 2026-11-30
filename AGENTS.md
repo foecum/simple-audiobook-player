@@ -42,7 +42,7 @@ Core principles:
 | Logging              | Napier (common), SLF4J + Logback (JVM)                           |
 | Testing              | kotlin.test + kotlinx-coroutines-test + JUnit5 + Turbine (Flow) + Ktor MockEngine          |
 | Build                | Gradle (Kotlin DSL) with version catalogs                        |
-| Packaging (Linux)    | `packageDeb` + `packageAppImage` via Compose Desktop plugin      |
+| Packaging (Linux)    | `packageDeb` + `packageAppImageFile` (Compose Desktop + appimagetool) |
 
 Rationale for VLCJ: LibVLC is the only mainstream backend that reliably exposes M4B
 chapter markers on Linux, macOS, and Windows with the same API. Do not substitute
@@ -105,7 +105,8 @@ simple-audiobook-player/
 ├── sync-server-client/             # Ktor client backend (v2, stubbed)
 ├── packaging/
 │   ├── icons/                      # logo as SVG and PNG (16 to 512), checked by a test
-│   └── simple-audiobook-player.desktop
+│   ├── simple-audiobook-player.desktop
+│   └── AppRun                      # entry point inside the AppImage
 └── docs/
 ```
 
@@ -421,4 +422,4 @@ Build in this order unless told otherwise. Tick a box only when the task meets �
 - [x] 9. `core/sync` engine + `sync-file` backend + UI settings for choosing sync folder.
       Sync tests come before any UI wiring.
 - [x] 10. Settings screen with all synced fields + per-device fields clearly separated.
-- [ ] 11. Packaging: `.desktop` file, `packageDeb`, `packageAppImage`, README install steps.
+- [x] 11. Packaging: `.desktop` file, `packageDeb`, `packageAppImage`, README install steps.

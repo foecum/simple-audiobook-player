@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Simple Audiobook Player
+GenericName=Audiobook Player
+Comment=A local-first audiobook player with position memory and optional folder sync
+Exec=simple-audiobook-player
+Icon=simple-audiobook-player
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=audiobook;audiobooks;m4b;chapters;listen;
+StartupWMClass=simple-audiobook-player

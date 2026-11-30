@@ -14,6 +14,7 @@ import org.koin.core.context.startKoin
 import sap.desktop.database.AppDatabase
 import sap.desktop.di.appModule
 import sap.desktop.platform.SyncService
+import sap.desktop.platform.WindowClass
 import sap.desktop.playback.LibVlc
 import sap.desktop.playback.Player
 import sap.desktop.playback.ProgressRecorder
@@ -35,6 +36,7 @@ private const val MIN_HEIGHT = 560
 
 fun main() {
     Napier.base(DebugAntilog())
+    WindowClass.set()
     if (LibVlc.isAvailable()) runApp() else showMissingLibVlc()
 }
 
