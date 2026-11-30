@@ -28,7 +28,7 @@ See [AGENTS.md](AGENTS.md) for the full specification.
 | `core:database` | SQLDelight schema and queries |
 | `core:playback` | Player interface and state machine |
 | `core:library` | Folder scanner and metadata extraction |
-| `core:sync` | Sync engine and backend interface |
+| `core:sync` | Sync engine, merge rules and backend interface (see SYNC.md) |
 | `sync-file` | File-based sync backend (v1) |
 | `sync-server-client` | Server sync backend (v2, stubbed) |
 
@@ -55,3 +55,9 @@ ready (a few seconds the first time a book is opened).
 
 Settings (the gear at the bottom right) hold the library folder, Light/Dark/System and the accent
 colour. The app opens on the book you listened to last, paused where you left it.
+
+Sync is optional. In Settings, turn on "Shared folder" and choose a folder that Dropbox,
+Nextcloud, Syncthing or a USB stick carries; use the same folder on each device. Your listening
+positions, bookmarks and the appearance/playback settings are kept the same on all of them.
+Audio files and covers are not copied, and book titles and folder names are written to the folder
+in plain text. See [SYNC.md](SYNC.md).

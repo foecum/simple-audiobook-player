@@ -1,6 +1,7 @@
 package sap.desktop.ui.main
 
 import sap.desktop.platform.SettingsHolder
+import sap.desktop.platform.SyncService
 import sap.desktop.ui.art.ArtViewModel
 import sap.desktop.ui.library.LibraryViewModel
 import sap.desktop.ui.player.AudioViewModel
@@ -20,6 +21,7 @@ internal class AppViewModels(
     val artChooser: ArtViewModel,
     val waveform: WaveformViewModel,
     val audio: AudioViewModel,
+    val sync: SyncService,
 ) {
     val art get() = artChooser.store
 }

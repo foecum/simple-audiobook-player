@@ -15,6 +15,8 @@ import kotlinx.coroutines.sync.withLock
 import sap.desktop.database.Clock
 import sap.desktop.model.Settings
 import sap.desktop.playback.AutoRewind
+import sap.desktop.sync.SyncMerge
+import sap.desktop.sync.SyncSettings
 
 /**
  * The one owner of the user's [Settings] while the app runs. Everything reads them from here
@@ -49,6 +51,14 @@ internal class SettingsHolder(
 
     fun setStopAtChapterEnd(enabled: Boolean) = updateSynced { it.copy(stopAtChapterEnd = enabled) }
 
+    /** Takes the synced settings of another device; this device's own settings stay. */
+    suspend fun applyRemote(remote: Settings) {
+        val base = current.filterNotNull().first()
+        val next = SyncMerge.withSyncedFields(base, remote)
+        current.value = next
+        saving.withLock { config.save(next) }
+    }
+
     /** Changes a setting that syncs to other devices, so `updatedAt` is bumped. */
     fun updateSynced(change: (Settings) -> Settings) = update(synced = true, change)
 
@@ -66,5 +76,18 @@ internal class SettingsHolder(
             current.value = next
             saving.withLock { config.save(next) }
         }
+    }
+}
+
+/** The engine's view of [SettingsHolder]. [onSeen] gets the `updatedAt` of remote settings. */
+internal class HolderSyncSettings(
+    private val holder: SettingsHolder,
+    private val onSeen: (Long) -> Unit,
+) : SyncSettings {
+    override suspend fun current(): Settings = holder.settings.filterNotNull().first()
+
+    override suspend fun applyRemote(remote: Settings) {
+        holder.applyRemote(remote)
+        onSeen(remote.updatedAt)
     }
 }

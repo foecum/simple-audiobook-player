@@ -248,9 +248,13 @@ The sync engine is **backend-agnostic**. The app talks only to this interface:
 ```kotlin
 interface SyncBackend {
     suspend fun push(changes: ChangeSet): Result<Unit>
-    suspend fun pull(since: Long): Result<ChangeSet>
-    suspend fun snapshot(): Result<Snapshot>   // full state, for first sync
+    suspend fun pull(since: Long): Result<PullResult>
+    suspend fun snapshot(): Result<PullResult>   // full state, for first sync
 }
+
+// One ChangeSet per writing device and push, kept apart because an exact-tie conflict is
+// decided by the writer's deviceId. `cursor` is the position to pass back as `since`.
+data class PullResult(val changeSets: List<ChangeSet>, val cursor: Long)
 
 data class ChangeSet(
     val books: List<Book>,
@@ -289,6 +293,10 @@ selected in settings.
   stale device from rewinding the user's progress.
 - **Settings sync excludes all device-local fields** (see ยง4 `Settings` doc comments).
 - **Never sync `libraryRootPath`.** It is intentionally device-local.
+- **Scanner deletes are not synced.** A book whose folder is missing on this device may exist on
+  another; only books seen on this device's disk are removed, and the removal stays local.
+- **Writes use a hybrid logical clock** (system time, or one more than the newest stamp seen),
+  so a local write is never stamped older than what was already pushed. See SYNC.md.
 
 ---
 
@@ -411,7 +419,7 @@ Build in this order unless told otherwise. Tick a box only when the task meets ย
 - [x] 7d. Look and feel: settings page (library folder, appearance, About), the logo, the
       bottom strip, underlined tabs and compact search, last listened book opened at startup.
       (The rest of item 10's settings are still to do.)
-- [ ] 9. `core/sync` engine + `sync-file` backend + UI settings for choosing sync folder.
+- [x] 9. `core/sync` engine + `sync-file` backend + UI settings for choosing sync folder.
       Sync tests come before any UI wiring.
 - [ ] 10. Settings screen with all synced fields + per-device fields clearly separated.
 - [ ] 11. Packaging: `.desktop` file, `packageDeb`, `packageAppImage`, README install steps.

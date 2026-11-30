@@ -17,6 +17,9 @@ import sap.desktop.platform.LibraryStatus
 import sap.desktop.platform.LibraryStatusSource
 import sap.desktop.platform.RepositoryProgressSink
 import sap.desktop.platform.SettingsHolder
+import sap.desktop.platform.SyncHooks
+import sap.desktop.platform.SyncService
+import sap.desktop.platform.Syncer
 import sap.desktop.playback.AudioFile
 import sap.desktop.playback.FakePlayer
 import sap.desktop.playback.PeakAnalyzer
@@ -26,6 +29,7 @@ import sap.desktop.playback.SleepTimer
 import sap.desktop.playback.Waveform
 import sap.desktop.playback.WaveformCache
 import sap.desktop.playback.WaveformService
+import sap.desktop.sync.SyncResult
 import sap.desktop.ui.art.ArtException
 import sap.desktop.ui.art.ArtStore
 import sap.desktop.ui.art.ArtViewModel
@@ -182,6 +186,17 @@ internal class AppModels(
             scope,
         )
     val audio = AudioViewModel(player, recorder, settings, scope)
+    val syncer = FakeSyncer()
+    val syncFolderPicker = FakeFolderPicker()
+    val sync =
+        SyncService(
+            syncer,
+            settings,
+            syncFolderPicker,
+            scope,
+            SyncHooks({}, { syncer.boundTo += it }),
+            intervalMs = Long.MAX_VALUE / 4,
+        )
     private val all =
         AppViewModels(
             library,
@@ -201,6 +216,7 @@ internal class AppModels(
                 scope,
             ),
             audio,
+            sync,
         )
 
     init {
@@ -209,4 +225,16 @@ internal class AppModels(
 
     @Composable
     fun Content() = App(all)
+}
+
+/** A sync that records how often it ran and answers as told. */
+internal class FakeSyncer : Syncer {
+    var runs = 0
+    var result: SyncResult = SyncResult.Success(0, 0, 1)
+    val boundTo = mutableListOf<String>()
+
+    override suspend fun sync(): SyncResult {
+        runs++
+        return result
+    }
 }

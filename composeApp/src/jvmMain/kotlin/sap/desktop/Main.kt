@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import org.koin.core.context.startKoin
 import sap.desktop.database.AppDatabase
 import sap.desktop.di.appModule
+import sap.desktop.platform.SyncService
 import sap.desktop.playback.LibVlc
 import sap.desktop.playback.Player
 import sap.desktop.playback.ProgressRecorder
@@ -58,6 +59,7 @@ private fun runApp() {
     val koin = startKoin { modules(appModule) }.koin
     val recorder = koin.get<ProgressRecorder>().also { it.start() }
     koin.get<PlayerViewModel>().restoreLastListened()
+    val sync = koin.get<SyncService>().also { it.start() }
     application {
         Window(
             onCloseRequest = {
@@ -65,6 +67,8 @@ private fun runApp() {
                 koin.get<CoroutineScope>().launch {
                     koin.get<Player>().pause()
                     recorder.flush()
+                    // Send the final positions to the sync folder; gives up quickly if it is away.
+                    sync.syncOnQuit()
                     recorder.stop()
                     koin.get<Player>().close()
                     koin.get<VlcPeakAnalyzer>().close()

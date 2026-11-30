@@ -67,8 +67,9 @@ of the book and returned as problems; a book with no readable file is dropped.
 
 A book's identity is its relative `folderPath`. A rescan keeps the stored UUID (so progress and
 bookmarks survive), only writes books whose metadata changed (so `updated_at` and sync are not
-touched by a no-op rescan), soft-deletes books whose folder vanished, and revives tombstones
-whose folder returns. If the library root itself is missing or unreadable (for example an
+touched by a no-op rescan), soft-deletes books whose folder vanished (only books seen on this device's disk before, kept in
+`seen-books.txt`: a book that arrived through sync from a device with a different library is
+not on this disk and is left alone), and revives tombstones whose folder returns. If the library root itself is missing or unreadable (for example an
 unmounted drive), `sync` throws `LibraryRootUnavailableException` and deletes nothing.
 
 Known limitation: moving or renaming a folder looks like a delete plus an add, so its progress
@@ -351,9 +352,31 @@ pair is tested for 4.5:1 contrast). The Appearance section of the settings page 
   The database lives under the data dir (`$XDG_DATA_HOME` or `~/.local/share`).
 - **DI.** One Koin module (`di/AppModule.kt`, JVM) wires everything; the app scope runs on
   `Dispatchers.Main` and logs uncaught errors.
-- **Not yet.** A settings screen. There is no master volume slider: the system volume does that.
+- **Sync.** `SyncService` (commonMain) runs the engine at start-up, every 5 minutes, on request
+  and once on quit (3 s limit), and exposes a `SyncStatus` for the Sync section of the settings
+  page. `ConfiguredSyncBackend` picks the folder backend from the settings on every call;
+  `JsonSyncStateStore` keeps the pull cursor and push position in `sync-state.json`, reset when
+  the folder changes. `SettingsHolder.applyRemote` takes another device's synced settings.
+  The database, settings and engine share one `HybridClock`.
+- There is no master volume slider: the system volume does that.
 
 ### Logging
 
 Common code logs through Napier. The desktop `main` installs `DebugAntilog`; without an antilog
 Napier discards messages.
+
+## Sync (`core:sync`, `sync-file`)
+
+The full contract is in [SYNC.md](SYNC.md); in short:
+
+- `SyncEngine` pulls (a snapshot the first time, then from the cursor), merges every change set
+  with the pure rules in `SyncMerge`, then pushes what changed here. Book identity across
+  devices is resolved by `BookIdentity` (same folder path = same book, smaller UUID wins).
+  `PullMerger` applies the merges, `EchoKeys` keeps what came from elsewhere from being sent
+  back, `DatabaseSyncStore` is the SQL side (`merge(...)` writes exactly as given).
+- `WireFormat` is the versioned JSON. `FileSyncBackend` writes one file per push into a shared
+  folder and compacts them into `state.json` under `state.lock`.
+- `HybridClock` is the `Clock` behind every write, so stamps never fall behind what was seen.
+- Tests: merge rules, identity, wire format, engine and a randomized two-device convergence test
+  in `core:sync` (in-memory fakes); backend layout, compaction, locking and damaged files in
+  `sync-file`; two real databases syncing through a real folder in `TwoDeviceSyncTest`.

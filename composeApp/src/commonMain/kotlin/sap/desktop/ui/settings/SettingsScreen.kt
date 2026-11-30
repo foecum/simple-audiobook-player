@@ -33,6 +33,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import sap.desktop.model.Settings
+import sap.desktop.platform.SyncStatus
 import sap.desktop.ui.library.LibraryUiState
 import sap.desktop.ui.library.statusText
 import sap.desktop.ui.logo.AppLogo
@@ -48,6 +49,14 @@ internal class SettingsActions(
     val onBack: () -> Unit,
     val onChooseFolder: () -> Unit,
     val onChange: ((Settings) -> Settings) -> Unit,
+    val sync: SyncActions,
+)
+
+/** What the Sync section can ask of the app. */
+internal class SyncActions(
+    val onSetEnabled: (Boolean) -> Unit,
+    val onChooseFolder: () -> Unit,
+    val onSyncNow: () -> Unit,
 )
 
 /**
@@ -58,6 +67,7 @@ internal class SettingsActions(
 internal fun SettingsScreen(
     settings: Settings?,
     library: LibraryUiState,
+    syncStatus: SyncStatus,
     actions: SettingsActions,
 ) {
     val focus = remember { FocusRequester() }
@@ -98,6 +108,7 @@ internal fun SettingsScreen(
                     null
                 ) {
                     Section("Appearance") { AppearanceSection(settings, actions.onChange) }
+                    Section("Sync") { SyncSection(settings, syncStatus, actions.sync) }
                 }
                 Section("About") { AboutSection() }
             }

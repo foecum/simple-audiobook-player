@@ -83,4 +83,24 @@ class SettingsHolderTest {
             val holder = SettingsHolder(FakeConfigStore(), backgroundScope)
             assertEquals(null, holder.settings.value)
         }
+
+    @Test
+    fun remoteSettingsReplaceTheSyncedFieldsAndKeepTheLocalOnes() =
+        runTest(UnconfinedTestDispatcher()) {
+            val config = FakeConfigStore()
+            config.settings = config.settings.copy(libraryRootPath = "/mine", updatedAt = 5)
+            val holder = SettingsHolder(config, backgroundScope)
+            holder.applyRemote(
+                config.settings.copy(
+                    theme = sap.desktop.model.Theme.DARK,
+                    updatedAt = 50,
+                    libraryRootPath = "/theirs",
+                    deviceId = "other",
+                ),
+            )
+            assertEquals(sap.desktop.model.Theme.DARK, config.settings.theme)
+            assertEquals(50, config.settings.updatedAt)
+            assertEquals("/mine", config.settings.libraryRootPath)
+            assertEquals(holder.settings.value, config.settings)
+        }
 }

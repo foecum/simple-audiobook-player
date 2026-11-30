@@ -11,13 +11,17 @@ import sap.desktop.database.AppDatabase
 import sap.desktop.database.DatabaseFactory
 import sap.desktop.database.DatabaseFile
 import sap.desktop.library.BookFiles
+import sap.desktop.library.FileSeenBooks
 import sap.desktop.library.LibraryScanner
 import sap.desktop.library.LibraryService
 import sap.desktop.library.LibraryWatcher
 import sap.desktop.platform.AppPaths
 import sap.desktop.platform.ConfigStore
+import sap.desktop.platform.ConfiguredSyncBackend
 import sap.desktop.platform.FolderPicker
+import sap.desktop.platform.HolderSyncSettings
 import sap.desktop.platform.JsonConfigStore
+import sap.desktop.platform.JsonSyncStateStore
 import sap.desktop.platform.LibraryArtStore
 import sap.desktop.platform.LibraryBookSource
 import sap.desktop.platform.LibraryStatusSource
@@ -25,6 +29,8 @@ import sap.desktop.platform.RepositoryProgressSink
 import sap.desktop.platform.SettingsHolder
 import sap.desktop.platform.SwingFolderPicker
 import sap.desktop.platform.SwingImagePicker
+import sap.desktop.platform.SyncHooks
+import sap.desktop.platform.SyncService
 import sap.desktop.platform.WatcherStatusSource
 import sap.desktop.playback.BookSource
 import sap.desktop.playback.ChapterProbe
@@ -41,6 +47,9 @@ import sap.desktop.playback.VlcEngine
 import sap.desktop.playback.VlcPeakAnalyzer
 import sap.desktop.playback.WaveformCache
 import sap.desktop.playback.WaveformService
+import sap.desktop.sync.DatabaseSyncStore
+import sap.desktop.sync.HybridClock
+import sap.desktop.sync.SyncEngine
 import sap.desktop.ui.art.ArtStore
 import sap.desktop.ui.art.ArtViewModel
 import sap.desktop.ui.art.ImagePicker
@@ -53,6 +62,8 @@ import sap.desktop.ui.player.PlayerViewModel
 import sap.desktop.ui.waveform.WaveformViewModel
 
 private const val SETTINGS_FILE = "settings.json"
+private const val SYNC_STATE_FILE = "sync-state.json"
+private const val SEEN_BOOKS_FILE = "seen-books.txt"
 private const val COVERS_DIR = "covers"
 private const val WAVEFORMS_DIR = "waveforms"
 
@@ -70,16 +81,51 @@ internal val appModule =
                     },
             )
         }
-        single { DatabaseFactory.open(AppPaths.dataDir().resolve(DatabaseFile.NAME)) }
+        single { HybridClock() }
+        single {
+            DatabaseFactory.open(
+                AppPaths.dataDir().resolve(DatabaseFile.NAME),
+                get<HybridClock>(),
+            )
+        }
         single { get<AppDatabase>().books }
         single { get<AppDatabase>().progress }
         single { get<AppDatabase>().bookmarks }
         single<ConfigStore> { JsonConfigStore(AppPaths.configDir().resolve(SETTINGS_FILE)) }
         single<FolderPicker> { SwingFolderPicker() }
-        single { LibraryService(LibraryScanner(), get()) }
+        single {
+            LibraryService(
+                LibraryScanner(),
+                get(),
+                get<HybridClock>(),
+                seenBooks = FileSeenBooks(AppPaths.dataDir().resolve(SEEN_BOOKS_FILE)),
+            )
+        }
         single<LibraryStatusSource> { WatcherStatusSource(LibraryWatcher(get<LibraryService>())) }
         single<BookSource> { LibraryBookSource(get(), BookFiles()) }
-        single { SettingsHolder(get(), get()) }
+        single { SettingsHolder(get(), get(), get<HybridClock>()) }
+        single { JsonSyncStateStore(AppPaths.configDir().resolve(SYNC_STATE_FILE)) }
+        single {
+            val clock = get<HybridClock>()
+            val store = DatabaseSyncStore(get(), clock::observe)
+            val engine =
+                SyncEngine(
+                    store,
+                    HolderSyncSettings(get(), clock::observe),
+                    ConfiguredSyncBackend(get()),
+                    get<JsonSyncStateStore>(),
+                ) { clock.nowMs() }
+            SyncService(
+                { engine.sync() },
+                get(),
+                get(),
+                get(),
+                SyncHooks(
+                    seedClock = { clock.observe(store.newestStamp()) },
+                    bindTo = { get<JsonSyncStateStore>().bindTo(it) },
+                ),
+            )
+        }
         single<ChapterProbe> { VlcChapterProbe() }
         single<Player> {
             val settings = get<SettingsHolder>()
@@ -124,5 +170,5 @@ internal val appModule =
         }
         single { WaveformViewModel(get<PlayerViewModel>().state.map { it.book }, get(), get()) }
         single { AudioViewModel(get(), get(), get(), get()) }
-        single { AppViewModels(get(), get(), get(), get(), get(), get(), get(), get()) }
+        single { AppViewModels(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     }

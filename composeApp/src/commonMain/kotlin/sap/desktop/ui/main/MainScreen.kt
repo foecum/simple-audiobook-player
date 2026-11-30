@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import sap.desktop.model.Book
+import sap.desktop.model.Settings
 import sap.desktop.ui.art.ArtImage
 import sap.desktop.ui.art.rememberArt
 import sap.desktop.ui.books.BooksPane
@@ -48,6 +49,7 @@ import sap.desktop.ui.books.BooksPaneData
 import sap.desktop.ui.player.PlayerData
 import sap.desktop.ui.settings.SettingsActions
 import sap.desktop.ui.settings.SettingsScreen
+import sap.desktop.ui.settings.SyncActions
 
 private val SIDE_PANE_WIDTH = 340.dp
 private val CHAPTERS_PANE_WIDTH = 250.dp
@@ -96,20 +98,36 @@ internal fun MainScreen(app: AppViewModels) {
                     immersive = false
                 }
             }
-            if (settingsOpen) {
-                val library by app.library.state.collectAsState()
-                SettingsScreen(
-                    settings,
-                    library,
-                    SettingsActions(
-                        onBack = { settingsOpen = false },
-                        onChooseFolder = app.library::chooseFolder,
-                        onChange = app.settings::updateSynced,
-                    ),
-                )
-            }
+            if (settingsOpen) SettingsPage(app, settings) { settingsOpen = false }
         }
     }
+}
+
+/** The settings page over the whole window. */
+@Composable
+private fun SettingsPage(
+    app: AppViewModels,
+    settings: Settings?,
+    onBack: () -> Unit,
+) {
+    val library by app.library.state.collectAsState()
+    val syncStatus by app.sync.status.collectAsState()
+    SettingsScreen(
+        settings,
+        library,
+        syncStatus,
+        SettingsActions(
+            onBack = onBack,
+            onChooseFolder = app.library::chooseFolder,
+            onChange = app.settings::updateSynced,
+            sync =
+                SyncActions(
+                    onSetEnabled = app.sync::setEnabled,
+                    onChooseFolder = app.sync::chooseFolder,
+                    onSyncNow = app.sync::syncNow,
+                ),
+        ),
+    )
 }
 
 /** The panes, each as a function of the space it is given. */
