@@ -398,7 +398,9 @@ The full contract is in [SYNC.md](SYNC.md); in short:
 - **AppImage.** In the Compose plugin `packageAppImage` only makes an app *folder*.
   `assembleAppDir` lays that folder out as an AppDir (`AppRun`, the entry, the 512 px icon) and
   `packageAppImageFile` wraps it with `appimagetool`, which is not a dependency and fails with
-  instructions when missing. Neither task is part of `check`, so `check` stays offline.
+  instructions when missing. Neither task is part of `check`, so `check` stays offline. The AppImage
+  path is shelved for now (the `.deb` is the supported package) and the final wrapping step has
+  not been run end to end.
 - **Window class.** The entry's `StartupWMClass` is `simple-audiobook-player`. Java would name the
   X11 window `java-lang-Thread`, so `WindowClass` sets the toolkit's class at start-up through
   reflection (needs `--add-opens java.desktop/sun.awt.X11=ALL-UNNAMED`, passed by the launcher

@@ -49,6 +49,8 @@ compose.desktop {
             description =
                 "A local-first audiobook player with position memory and optional folder sync"
             vendor = "Fauz Ecum"
+            copyright = "Copyright (c) 2026 Fauz Ecum"
+            licenseFile.set(rootProject.file("LICENSE"))
             // The runtime image holds only what the app needs; see `suggestRuntimeModules`.
             modules("java.instrument", "java.prefs", "java.sql", "jdk.unsupported")
             linux {
