@@ -49,7 +49,7 @@ class LibraryReconcilerTest {
     @Test
     fun missingFolderIsRemovedAndAlreadyDeletedIsNot() {
         val existing = listOf(stored("a", "gone"), stored("b", "also-gone", deleted = true))
-        val plan = reconciler.plan(emptyList(), existing, 1)
+        val plan = reconciler.plan(emptyList(), existing, 1, seen = setOf("a", "b"))
         assertEquals(listOf("a"), plan.removedIds)
     }
 
@@ -95,8 +95,10 @@ class LibraryReconcilerTest {
     }
 
     @Test
-    fun withoutAHistoryEveryStoredBookCountsAsSeen() {
-        val plan = reconciler.plan(emptyList(), listOf(stored("old", "a")), 1, seen = null)
-        assertEquals(listOf("old"), plan.removedIds)
+    fun withoutAHistoryNothingIsRemovedAndWhatIsOnDiskBecomesSeen() {
+        val existing = listOf(stored("synced", "elsewhere"), stored("here", "a"))
+        val plan = reconciler.plan(listOf(scanned("a")), existing, 1, seen = null)
+        assertTrue(plan.removedIds.isEmpty(), "a book that came through sync is not deleted")
+        assertEquals(setOf("here"), plan.seen)
     }
 }

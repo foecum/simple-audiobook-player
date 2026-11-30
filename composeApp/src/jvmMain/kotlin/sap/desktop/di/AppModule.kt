@@ -107,7 +107,11 @@ internal val appModule =
         single { JsonSyncStateStore(AppPaths.configDir().resolve(SYNC_STATE_FILE)) }
         single {
             val clock = get<HybridClock>()
-            val store = DatabaseSyncStore(get(), clock::observe)
+            val playerModel = lazy { get<PlayerViewModel>() }
+            val store =
+                DatabaseSyncStore(get(), clock::observe) { old, new ->
+                    playerModel.value.onBookRekeyed(old, new)
+                }
             val engine =
                 SyncEngine(
                     store,

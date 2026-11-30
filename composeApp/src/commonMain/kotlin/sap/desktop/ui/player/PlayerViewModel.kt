@@ -82,6 +82,20 @@ internal class PlayerViewModel(
         }
     }
 
+    /**
+     * Sync merged the book [oldId] into [newId] (the same folder had a different id on another
+     * device). If it is the open book, the player and this view model follow the new id, so
+     * listening and saving go on without a pause.
+     */
+    suspend fun onBookRekeyed(
+        oldId: String,
+        newId: String,
+    ) {
+        if (book.value?.id != oldId && player.state.value.bookId != oldId) return
+        books.get(newId)?.let { book.value = it }
+        player.renameBook(oldId, newId)
+    }
+
     /** Opens the book listened to most recently, unless something is already open. */
     fun restoreLastListened() {
         scope.launch {

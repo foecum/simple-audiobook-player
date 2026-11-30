@@ -44,6 +44,11 @@ private class BrokenPlayer : Player {
 
     override fun seekTo(positionMs: Long) = Unit
 
+    override fun renameBook(
+        from: String,
+        to: String,
+    ) = Unit
+
     override fun close() = Unit
 }
 

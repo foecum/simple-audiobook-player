@@ -10,16 +10,11 @@ public class DatabaseSyncStore(
     private val db: AppDatabase,
     /** Told the `updatedAt` of every entity taken from another device (see [HybridClock]). */
     private val onSeen: (Long) -> Unit = {},
+    /** Told when a local book is renamed to another device's id, before the old row is removed. */
+    private val onRekeyed: suspend (oldId: String, newId: String) -> Unit = { _, _ -> },
 ) : SyncStore {
-    /** The newest `updatedAt` of anything stored here, or 0. */
-    public suspend fun newestStamp(): Long =
-        changesSince(0).let { all ->
-            listOf(
-                all.books.maxOfOrNull { it.updatedAt },
-                all.progress.maxOfOrNull { it.updatedAt },
-                all.bookmarks.maxOfOrNull { it.updatedAt },
-            ).filterNotNull().maxOrNull() ?: 0L
-        }
+    /** The newest `updatedAt` of anything stored here, or 0. One query, nothing loaded. */
+    public suspend fun newestStamp(): Long = db.newestStamp()
 
     override suspend fun allBooks(): List<Book> = db.books.all()
 
@@ -57,14 +52,20 @@ public class DatabaseSyncStore(
     ) {
         val old = db.books.get(oldId) ?: return
         if (db.books.get(newId) == null) db.books.merge(old.copy(id = newId))
-        db.progress.get(oldId)?.let {
-            if (db.progress.get(newId) ==
-                null
-            ) {
-                db.progress.merge(it.copy(bookId = newId))
-            }
+        db.progress.get(oldId)?.let { moved ->
+            // If both ids have a position, the usual rule decides, so nobody is rewound.
+            val kept =
+                SyncMerge.progress(
+                    db.progress.get(newId),
+                    moved.copy(bookId = newId),
+                    "",
+                    "",
+                )
+            kept?.let { db.progress.merge(it) }
         }
         db.bookmarks.allForBook(oldId).forEach { db.bookmarks.merge(it.copy(bookId = newId)) }
+        // Before the old row goes: the open book must stop using the old id first.
+        onRekeyed(oldId, newId)
         db.books.removeMerged(oldId)
     }
 }

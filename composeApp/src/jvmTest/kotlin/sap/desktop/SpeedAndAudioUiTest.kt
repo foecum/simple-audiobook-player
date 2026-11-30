@@ -27,11 +27,11 @@ class SpeedAndAudioUiTest {
             test.tap("speedOption-1.5")
             test.waitUntil(timeoutMillis = WAIT_MS) { models.player.state.value.speed == 1.5f }
             test.onNodeWithTag("speed").assertTextEquals("1.5×")
-            test.waitUntil(timeoutMillis = WAIT_MS) { config.settings.playbackSpeed == 1.5f }
             test.waitUntil(timeoutMillis = WAIT_MS) {
                 runBlocking { db.progress.get("a")?.speed } ==
                     1.5f
             }
+            assertEquals(1.0f, config.settings.playbackSpeed, "the default for new books stays")
         }
 
     @Test
@@ -39,6 +39,7 @@ class SpeedAndAudioUiTest {
         uiTest {
             open("a")
             test.tap("speed")
+            test.shows("speedPlus")
             test.tap("speedPlus")
             test.waitUntil(timeoutMillis = WAIT_MS) { models.player.state.value.speed == 1.05f }
             test.onNodeWithTag("speedValue", useUnmergedTree = true).assertTextEquals("1.05×")
@@ -48,7 +49,7 @@ class SpeedAndAudioUiTest {
         }
 
     @Test
-    fun eachBookKeepsItsOwnSpeedAndNewBooksUseTheLastChoice() =
+    fun eachBookKeepsItsOwnSpeedAndNewBooksUseTheDefault() =
         uiTest {
             open("a")
             test.tap("speed")
@@ -60,9 +61,9 @@ class SpeedAndAudioUiTest {
             test.tap("book-b")
             test.waitUntil(timeoutMillis = WAIT_MS) { models.player.state.value.bookId == "b" }
             assertEquals(
-                2.0f,
+                1.0f,
                 models.player.state.value.speed,
-                "a book never played uses the last choice",
+                "a book never played starts at the default from Settings",
             )
             test.tap("speed")
             test.tap("speedOption-1.25")

@@ -55,17 +55,21 @@ internal class AudioViewModel(
     }
 
     /**
-     * Sets the speed for the open book, which remembers it, and as the speed new books start at.
-     * Speeds move in steps of 0.05.
+     * Sets the speed for the open book, which remembers it with its position. The speed new books
+     * start at is a separate setting (Settings, Playback) and is not changed here. Speeds move in
+     * steps of 0.05.
      */
     fun setSpeed(speed: Float) {
         val snapped = snapSpeed(speed)
         player.setSpeed(snapped)
-        settings.updateSynced { it.copy(playbackSpeed = snapped) }
         scope.launch { recorder.flush() }
     }
 
-    fun nudgeSpeed(delta: Float) = setSpeed(state.value.speed + delta)
+    /**
+     * Steps from the player's own speed, not from [state], which follows it a moment later: two
+     * quick taps must make two steps.
+     */
+    fun nudgeSpeed(delta: Float) = setSpeed(player.state.value.speed + delta)
 
     fun setBoost(db: Float) =
         settings.updateSynced {

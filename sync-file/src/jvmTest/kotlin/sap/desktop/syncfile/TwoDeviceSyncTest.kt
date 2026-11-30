@@ -255,4 +255,36 @@ class TwoDeviceSyncTest {
             folder.toFile().deleteRecursively()
             assertIs<SyncResult.Failed>(gone.engine.sync())
         }
+
+    @Test
+    fun renamingABookKeepsTheFurtherPositionAndTellsTheAppFirst() =
+        runTest {
+            val db = DatabaseFactory.inMemory(Clock { now }, Dispatchers.Unconfined)
+            val told = mutableListOf<Pair<String, Boolean>>()
+            val store =
+                DatabaseSyncStore(db, {}) { old, new ->
+                    told += "$old>$new" to (db.books.get(old) != null)
+                }
+            db.books.upsert(Book("b", "Dune", "Dune", null, null, 1000, now, false, now))
+            db.books.upsert(Book("a", "Dune", "Dune", null, null, 1000, now, false, now))
+            db.progress.save("b", 5 * 3_600_000L, 1f)
+            now += SECOND
+            db.progress.save("a", 600_000L, 1f)
+            store.rekeyBook("b", "a")
+            assertEquals(5 * 3_600_000L, db.progress.get("a")?.positionMs, "nobody is rewound")
+            assertEquals(listOf("b>a" to true), told, "told while the old row still existed")
+            assertEquals(null, db.books.get("b"))
+        }
+
+    @Test
+    fun theNewestStampCoversEveryTable() =
+        runTest {
+            val db = DatabaseFactory.inMemory(Clock { now }, Dispatchers.Unconfined)
+            val store = DatabaseSyncStore(db)
+            assertEquals(0L, store.newestStamp())
+            db.books.upsert(Book("x", "X", "X", null, null, 1000, now, false, now))
+            now += HOUR
+            db.bookmarks.save(Bookmark("m", "x", 1, null, now, now))
+            assertEquals(now, store.newestStamp())
+        }
 }

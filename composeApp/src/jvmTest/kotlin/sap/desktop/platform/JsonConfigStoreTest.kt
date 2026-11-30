@@ -4,7 +4,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
-import sap.desktop.database.Clock
 import sap.desktop.model.Theme
 import java.nio.file.Files
 import java.nio.file.Path
@@ -25,13 +24,13 @@ class JsonConfigStoreTest {
         dir.toFile().deleteRecursively()
     }
 
-    private fun store() = JsonConfigStore(file, Clock { NOW }, Dispatchers.Unconfined)
+    private fun store() = JsonConfigStore(file, Dispatchers.Unconfined)
 
     @Test
     fun firstLaunchCreatesDefaultsAndSavesThem() {
         val settings = runBlocking { store().load() }
         assertNull(settings.libraryRootPath)
-        assertEquals(NOW, settings.updatedAt)
+        assertEquals(0L, settings.updatedAt, "untouched defaults lose to any synced choice")
         assertTrue(Files.exists(file))
     }
 

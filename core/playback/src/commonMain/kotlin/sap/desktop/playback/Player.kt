@@ -58,6 +58,15 @@ public interface Player : AutoCloseable {
 
     /** Moves to [positionMs], clamped to the book. Keeps the current play/pause state. */
     public fun seekTo(positionMs: Long)
+
+    /**
+     * The loaded book now goes by [to] instead of [from] (sync found the same book on another
+     * device under a smaller id). Playback carries on untouched. Does nothing for another book.
+     */
+    public fun renameBook(
+        from: String,
+        to: String,
+    )
 }
 
 /** Length of the sleep timer's fade-out (AGENTS.md §7). */

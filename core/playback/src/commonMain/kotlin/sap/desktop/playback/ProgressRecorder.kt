@@ -1,5 +1,7 @@
 package sap.desktop.playback
 
+import io.github.aakira.napier.Napier
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -66,7 +68,7 @@ public class ProgressRecorder(
             PlaybackState.COMPLETED -> {
                 stopTicker()
                 save(state)
-                state.bookId?.let { sink.markCompleted(it) }
+                state.bookId?.let { guarded("mark $it finished") { sink.markCompleted(it) } }
             }
             else -> {
                 if (ticker != null) save(state)
@@ -94,10 +96,32 @@ public class ProgressRecorder(
     private suspend fun save(state: PlayerState) {
         val id = state.bookId ?: return
         if (id != bookId || (state.positionMs == storedMs && state.speed == storedSpeed)) return
-        sink.save(id, state.positionMs, state.speed)
-        storedMs = state.positionMs
-        storedSpeed = state.speed
+        val saved =
+            guarded("save the position of $id") { sink.save(id, state.positionMs, state.speed) }
+        if (saved) {
+            storedMs = state.positionMs
+            storedSpeed = state.speed
+        }
     }
+
+    /**
+     * Runs a write, logging a failure instead of letting it end the recorder: one bad write (say,
+     * for a book sync just renamed) must not stop every later position from being saved.
+     */
+    @Suppress("TooGenericExceptionCaught") // Storage may throw anything; recording must go on.
+    private suspend fun guarded(
+        what: String,
+        write: suspend () -> Unit,
+    ): Boolean =
+        try {
+            write()
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Napier.w("Could not $what", e)
+            false
+        }
 
     public companion object {
         public val DEFAULT_INTERVAL: Duration = 5.seconds

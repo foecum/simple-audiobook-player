@@ -62,14 +62,13 @@ class AudioViewModelTest {
         }
 
     @Test
-    fun settingTheSpeedChangesThePlayerAndTheDefault() =
+    fun settingTheSpeedChangesThePlayerButNotTheDefaultForNewBooks() =
         runTest(UnconfinedTestDispatcher()) {
             val s = setup()
             s.audio.setSpeed(1.25f)
             assertEquals(1.25f, s.player.state.value.speed)
             assertEquals(1.25f, s.audio.state.value.speed)
-            assertEquals(1.25f, config.settings.playbackSpeed)
-            assertEquals(777L, config.settings.updatedAt)
+            assertEquals(1.0f, config.settings.playbackSpeed, "set in Settings, not here")
         }
 
     @Test

@@ -38,12 +38,14 @@ internal class JsonSyncStateStore(
 
     /** Uses the saved position if it was for [folder], otherwise starts again. */
     suspend fun bindTo(folder: String) {
+        if (folder == this.folder) return
         val stored = readFile()
         this.folder = folder
         state = if (stored?.folder == folder) stored.toState() else SyncState()
     }
 
-    override suspend fun load(): SyncState = state ?: readFile()?.toState() ?: SyncState()
+    /** The position for the bound folder; unbound, a fresh start (a snapshot), never a guess. */
+    override suspend fun load(): SyncState = state ?: SyncState()
 
     override suspend fun save(state: SyncState) {
         this.state = state

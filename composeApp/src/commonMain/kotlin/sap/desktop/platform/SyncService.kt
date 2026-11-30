@@ -25,7 +25,10 @@ internal fun interface Syncer {
 internal class SyncHooks(
     /** Makes the clock read later than anything already stored, before the first write. */
     val seedClock: suspend () -> Unit,
-    /** Points the sync position at [folder]; a different folder starts again from a snapshot. */
+    /**
+     * Points the sync position at [folder]; a different folder starts again from a snapshot. Called
+     * before every sync, so it must be cheap when the folder is unchanged.
+     */
     val bindTo: suspend (folder: String) -> Unit,
 )
 
@@ -125,6 +128,10 @@ internal class SyncService(
     private fun isOn(): Boolean = settings.settings.value?.let(::syncsToFolder) == true
 
     private suspend fun runOnce() {
+        // Every sync, however it was started, runs against the position of the current folder.
+        settings.settings.value
+            ?.syncPath
+            ?.let { hooks.bindTo(it) }
         mutableStatus.value = SyncStatus.Syncing(lastAtMs)
         mutableStatus.value =
             when (val result = syncer.sync()) {

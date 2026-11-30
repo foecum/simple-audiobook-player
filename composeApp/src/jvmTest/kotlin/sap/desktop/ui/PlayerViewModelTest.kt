@@ -257,4 +257,34 @@ class PlayerViewModelTest {
     private companion object {
         const val WAIT_MS = 5_000L
     }
+
+    @Test
+    fun whenSyncRenamesTheOpenBookItKeepsPlayingUnderTheNewId() =
+        runTest(UnconfinedTestDispatcher()) {
+            db.books.upsert(testBook("old", title = "Dune"))
+            db.books.upsert(testBook("new", title = "Dune"))
+            val vm = viewModel()
+            vm.openAndWait("old")
+            vm.togglePlay()
+            vm.onBookRekeyed("old", "new")
+            val state = vm.await { it.book?.id == "new" }
+            assertEquals("new", state.playback.bookId)
+            assertTrue(state.isPlaying, "playback was not interrupted")
+        }
+
+    @Test
+    fun aRenameOfAnotherBookChangesNothing() =
+        runTest(UnconfinedTestDispatcher()) {
+            db.books.upsert(testBook("a"))
+            db.books.upsert(testBook("b"))
+            val vm = viewModel()
+            vm.openAndWait("a")
+            vm.onBookRekeyed("x", "b")
+            assertEquals(
+                "a",
+                vm.state.value.book
+                    ?.id,
+            )
+            assertEquals("a", vm.state.value.playback.bookId)
+        }
 }

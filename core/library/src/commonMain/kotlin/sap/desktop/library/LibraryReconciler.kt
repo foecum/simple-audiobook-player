@@ -47,7 +47,9 @@ public class LibraryReconciler(
             }
         }
         val active = existing.filter { !it.deleted }
-        val knownHere = seen ?: active.map { it.id }.toSet()
+        // No history yet (a first run) means nothing is known to be here: books sync brought in
+        // before the first scan finished must not be taken for deleted ones.
+        val knownHere = seen.orEmpty()
         val removed = active.filter { it.folderPath !in scannedPaths && it.id in knownHere }
         val onDisk =
             scanned.mapNotNull { byPath[it.folderPath]?.id } + added.map { it.id }

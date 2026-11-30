@@ -20,7 +20,8 @@ the folder can read them. There is no encryption in v1.
 - Entities have string UUIDs. A **book** is also known by its relative `folderPath`: two devices
   that scanned the same-named folder each made their own UUID. When they meet, the books with the
   same `folderPath` are one book and the lexicographically smaller UUID is canonical. The other
-  device renames its book (moving its progress and bookmarks along). Paths compare exactly, so
+  device renames its book (moving its bookmarks along, and keeping the further position if both
+  ids had one). If that book is open, the player switches to the new id without stopping. Paths compare exactly, so
   `Dune` and `dune` are different books.
 
 ## The wire format (version 1)
@@ -67,7 +68,8 @@ The user picks a folder that any file-sync tool carries. Layout:
   `state.json` is more than 24 h old and there are files), the device takes `state.lock`, folds
   `state.json` and every push file into one change set per device (newest version of each
   entity), writes `state.json` atomically and deletes push files older than 24 h. The lock is
-  created with `CREATE_NEW`, holds its creation time and is broken after 60 s. If the lock stays
+  created with `CREATE_NEW`, holds its creation time and a random owner token, and is broken
+  after 60 s; a device only removes the lock if it still holds its own token. If the lock stays
   held through four attempts with backoff, compaction is skipped; the push already succeeded. An
   unreadable `state.json` is never overwritten. A device that was offline across a compaction
   reads `state.json` and misses nothing.
@@ -84,7 +86,8 @@ device whatever the order, so devices converge (a randomized test checks this).
 3. **Progress**: when both versions are within 60 s of each other, both devices are "current"; the
    result keeps the **larger `positionMs`** and the newer `updatedAt`, so a stale device never
    rewinds you. Otherwise last write wins.
-4. **Settings**: only the synced fields move; last write wins on `updatedAt`. Device-local fields
+4. **Settings**: only the synced fields move; last write wins on `updatedAt`. A device's
+   first-launch defaults carry `updatedAt = 0`, so adding a device never resets the others. Device-local fields
    (`libraryRootPath`, `syncBackend`, `syncPath`, `deviceId`, `libraryView`) are never sent and
    never overwritten.
 5. Progress or bookmarks for a book this device has never heard of are skipped (logged).

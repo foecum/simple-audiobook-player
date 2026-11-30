@@ -177,6 +177,13 @@ public class TimelinePlayer(
         }
     }
 
+    override fun renameBook(
+        from: String,
+        to: String,
+    ) {
+        mutableState.update { if (it.bookId == from) it.copy(bookId = to) else it }
+    }
+
     override fun close() {
         fader.cancel()
         listener.cancel()

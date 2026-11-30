@@ -71,3 +71,11 @@ DELETE FROM book WHERE deleted = 1 AND updated_at < :before;
 -- Sync only: removes a row that was merged into another book (not a tombstone).
 deleteById:
 DELETE FROM book WHERE id = :id;
+
+-- Sync only: the newest updated_at across every synced table, or 0 when they are empty.
+newestUpdatedAt:
+SELECT MAX(
+    COALESCE((SELECT MAX(updated_at) FROM book), 0),
+    COALESCE((SELECT MAX(updated_at) FROM progress), 0),
+    COALESCE((SELECT MAX(updated_at) FROM bookmark), 0)
+) AS newest;

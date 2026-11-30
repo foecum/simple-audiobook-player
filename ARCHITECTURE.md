@@ -69,7 +69,8 @@ A book's identity is its relative `folderPath`. A rescan keeps the stored UUID (
 bookmarks survive), only writes books whose metadata changed (so `updated_at` and sync are not
 touched by a no-op rescan), soft-deletes books whose folder vanished (only books seen on this device's disk before, kept in
 `seen-books.txt`: a book that arrived through sync from a device with a different library is
-not on this disk and is left alone), and revives tombstones whose folder returns. If the library root itself is missing or unreadable (for example an
+not on this disk and is left alone; with no file yet, nothing counts as seen, so a first scan never
+removes books that sync brought in meanwhile), and revives tombstones whose folder returns. If the library root itself is missing or unreadable (for example an
 unmounted drive), `sync` throws `LibraryRootUnavailableException` and deletes nothing.
 
 Known limitation: moving or renaming a folder looks like a delete plus an add, so its progress
@@ -267,8 +268,9 @@ command for the distro (from `/etc/os-release`), which can be selected and copie
   Sections are badged "Shared with your other devices" (Appearance, Playback; saved with
   `updateSynced`) or "This device only" (Library, Sync, This device; `updateLocal`, which does not
   bump `updatedAt`). Playback sliders show the value while dragging and save when the drag ends.
-  The default speed there is what books without a speed of their own start at; the Audio menu and
-  the chapters switch change the same settings.
+  The default speed there is what books without a speed of their own start at; the Audio menu
+  changes only the open book's speed (kept with its position), never that default. The chapters
+  switch and the Audio menu's boost and silence options change the same settings as this page.
 - **Bottom strip.** In the two- and three-pane layouts the waveform, speed, sleep timer, audio,
   bookmark and art buttons and the settings button sit in one strip across the bottom of the
   window (the waveform beside the buttons from 900 dp, above them below that). In the one-pane

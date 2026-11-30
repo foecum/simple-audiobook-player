@@ -6,15 +6,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import sap.desktop.sync.ChangeSet
 import sap.desktop.sync.CompactedState
-import sap.desktop.sync.MalformedSyncDataException
 import sap.desktop.sync.PullResult
 import sap.desktop.sync.SyncBackend
-import sap.desktop.sync.UnsupportedSyncFormatException
 import sap.desktop.sync.WireFormat
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.io.path.name
+import java.nio.file.attribute.FileTime
 
 /**
  * Syncs through a folder that any file-sync tool can carry (SYNC.md): one JSON file per push,
@@ -64,36 +62,25 @@ public class FileSyncBackend(
                 ?.takeIf { since == null || it.writtenAt > since }
                 ?.changeSets
                 .orEmpty()
-        val sets = stateSets + wanted.mapNotNull { readSet(it) }
+        val sets = stateSets + wanted.mapNotNull { FolderFiles.readChangeSet(it) }
         val newest = listOfNotNull(since, state?.writtenAt, files.maxOfOrNull { it.timeMs })
         return PullResult(sets, newest.maxOrNull() ?: 0L)
     }
 
-    private fun readSet(file: PushFile): ChangeSet? {
-        val text = FolderFiles.read(file.path) ?: return null
-        return try {
-            WireFormat.decode(text)
-        } catch (e: MalformedSyncDataException) {
-            Napier.w("Ignoring damaged sync file ${file.path.name}: ${e.message}", e)
-            null
-        } catch (e: UnsupportedSyncFormatException) {
-            Napier.w("Ignoring ${file.path.name}: ${e.message}", e)
-            null
-        }
-    }
+    /**
+     * The decoded `state.json` with the file's modification time and size when it was read: the
+     * file only changes at compaction, so most pushes and pulls reuse it instead of parsing a
+     * possibly large file again.
+     */
+    private var cachedState: Pair<Pair<FileTime, Long>, CompactedState>? = null
 
     /** The compacted state, or null if there is none or it cannot be used. */
     private fun readState(): CompactedState? {
         if (!Files.exists(statePath)) return null
-        val text = FolderFiles.read(statePath) ?: return null
-        return try {
-            WireFormat.decodeState(text)
-        } catch (e: MalformedSyncDataException) {
-            Napier.w("Ignoring a damaged ${FolderFiles.STATE_FILE}: ${e.message}", e)
-            null
-        } catch (e: UnsupportedSyncFormatException) {
-            Napier.w("Ignoring ${FolderFiles.STATE_FILE}: ${e.message}", e)
-            null
+        val stamp = Files.getLastModifiedTime(statePath) to Files.size(statePath)
+        val cached = cachedState?.takeIf { it.first == stamp }?.second
+        return cached ?: FolderFiles.read(statePath)?.let(FolderFiles::decodeState)?.also {
+            cachedState = stamp to it
         }
     }
 
@@ -122,7 +109,7 @@ public class FileSyncBackend(
             return
         }
         val files = FolderFiles.pushFiles(folder)
-        val sets = state?.changeSets.orEmpty() + files.mapNotNull { readSet(it) }
+        val sets = state?.changeSets.orEmpty() + files.mapNotNull { FolderFiles.readChangeSet(it) }
         val now = nowMs()
         FolderFiles.writeAtomically(statePath, WireFormat.encodeState(Compactor.compact(sets, now)))
         files.filter { it.timeMs < now - OVERLAP_MS }.forEach { Files.deleteIfExists(it.path) }

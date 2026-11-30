@@ -51,4 +51,24 @@ class JsonSyncStateStoreTest {
             s.save(saved)
             assertEquals(saved, s.load())
         }
+
+    @Test
+    fun beforeBindingItStartsFreshInsteadOfGuessingTheFolder() =
+        runTest {
+            val first = store()
+            first.bindTo("/old")
+            first.save(saved)
+            assertEquals(SyncState(), store().load())
+        }
+
+    @Test
+    fun bindingTheSameFolderAgainKeepsTheCurrentPosition() =
+        runTest {
+            val s = store()
+            s.bindTo("/shared")
+            s.save(saved)
+            Files.writeString(file, "{ damaged meanwhile")
+            s.bindTo("/shared")
+            assertEquals(saved, s.load())
+        }
 }

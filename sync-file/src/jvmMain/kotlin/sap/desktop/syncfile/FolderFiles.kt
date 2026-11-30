@@ -1,6 +1,11 @@
 package sap.desktop.syncfile
 
 import io.github.aakira.napier.Napier
+import sap.desktop.sync.ChangeSet
+import sap.desktop.sync.CompactedState
+import sap.desktop.sync.MalformedSyncDataException
+import sap.desktop.sync.UnsupportedSyncFormatException
+import sap.desktop.sync.WireFormat
 import java.io.IOException
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
@@ -71,4 +76,30 @@ internal object FolderFiles {
             Files.deleteIfExists(temp)
         }
     }
+
+    /** A push file's change set, or null (logged) if it is unreadable, damaged or too new. */
+    fun readChangeSet(file: PushFile): ChangeSet? {
+        val text = read(file.path) ?: return null
+        return try {
+            WireFormat.decode(text)
+        } catch (e: MalformedSyncDataException) {
+            Napier.w("Ignoring damaged sync file ${file.path.name}: ${e.message}", e)
+            null
+        } catch (e: UnsupportedSyncFormatException) {
+            Napier.w("Ignoring ${file.path.name}: ${e.message}", e)
+            null
+        }
+    }
+
+    /** The compacted state in [text], or null (logged) if it is damaged or too new. */
+    fun decodeState(text: String): CompactedState? =
+        try {
+            WireFormat.decodeState(text)
+        } catch (e: MalformedSyncDataException) {
+            Napier.w("Ignoring a damaged $STATE_FILE: ${e.message}", e)
+            null
+        } catch (e: UnsupportedSyncFormatException) {
+            Napier.w("Ignoring $STATE_FILE: ${e.message}", e)
+            null
+        }
 }

@@ -63,7 +63,7 @@ class SyncServiceTest {
             s.service.start()
             runCurrent()
             assertEquals(1, s.syncer.runs)
-            assertEquals(listOf("/shared"), s.syncer.boundTo)
+            assertEquals(listOf("/shared"), s.syncer.boundTo.distinct())
             assertEquals(SyncStatus.Idle(1), s.service.status.value)
         }
 
@@ -155,7 +155,7 @@ class SyncServiceTest {
             s.picker.answer = "/two"
             s.service.chooseFolder()
             runCurrent()
-            assertEquals(listOf("/one", "/two"), s.syncer.boundTo)
+            assertEquals(listOf("/one", "/two"), s.syncer.boundTo.distinct())
             assertEquals(2, s.syncer.runs)
         }
 
@@ -194,5 +194,16 @@ class SyncServiceTest {
                 )
             service.syncOnQuit(timeoutMs = 3_000)
             assertEquals(3_000, testScheduler.currentTime)
+        }
+
+    @Test
+    fun syncNowBindsTheCurrentFolderFirst() =
+        runTest(UnconfinedTestDispatcher()) {
+            val s = Setup(this, folder = "/shared")
+            runCurrent()
+            s.service.syncNow()
+            runCurrent()
+            assertEquals(listOf("/shared"), s.syncer.boundTo.distinct())
+            assertEquals(1, s.syncer.runs)
         }
 }

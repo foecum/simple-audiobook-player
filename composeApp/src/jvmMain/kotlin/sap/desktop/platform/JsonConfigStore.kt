@@ -9,7 +9,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import sap.desktop.database.Clock
 import sap.desktop.model.Accent
 import sap.desktop.model.LibraryView
 import sap.desktop.model.Settings
@@ -26,7 +25,6 @@ import kotlin.uuid.Uuid
  */
 internal class JsonConfigStore(
     private val file: Path,
-    private val clock: Clock = Clock.System,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ConfigStore {
     // Files written by older versions lack newer fields; unknown ones are ignored, not fatal.
@@ -72,7 +70,9 @@ internal class JsonConfigStore(
     }
 
     private fun freshDefaults(): Settings =
-        Settings.default(deviceId = Uuid.random().toString(), nowMs = clock.nowMs()).also(::write)
+        // Stamped at 0, not now: untouched defaults must lose to any real choice another device
+        // syncs, or adding a device would reset everyone's settings.
+        Settings.default(deviceId = Uuid.random().toString(), nowMs = 0).also(::write)
 
     private fun write(settings: Settings) {
         Files.createDirectories(file.toAbsolutePath().parent)

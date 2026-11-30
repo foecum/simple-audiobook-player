@@ -123,4 +123,51 @@ class ProgressRecorderTest {
             recorder.flush()
             assertTrue(sink.saved.isEmpty())
         }
+
+    @Test
+    fun aFailedWriteIsLoggedAndLaterWritesStillHappen() =
+        runTest(UnconfinedTestDispatcher()) {
+            var failNext = true
+            val saved = mutableListOf<Long>()
+            val flaky =
+                object : ProgressSink {
+                    override suspend fun save(
+                        bookId: String,
+                        positionMs: Long,
+                        speed: Float,
+                    ) {
+                        if (failNext) {
+                            failNext = false
+                            error("FOREIGN KEY constraint failed")
+                        }
+                        saved += positionMs
+                    }
+
+                    override suspend fun markCompleted(bookId: String) = Unit
+                }
+            val player = TimelinePlayer(engine, { files }, backgroundScope)
+            ProgressRecorder(player, flaky, backgroundScope).start()
+            player.load(book())
+            player.play()
+            engine.time(1_000)
+            player.pause()
+            player.play()
+            engine.time(2_000)
+            player.pause()
+            assertEquals(listOf(2_000L), saved, "the recorder survived the failed write")
+        }
+
+    @Test
+    fun aRenamedBookIsSavedUnderItsNewId() =
+        run { player, recorder ->
+            player.load(book("old"))
+            player.play()
+            engine.time(1_000)
+            player.renameBook("old", "new")
+            engine.time(3_000)
+            player.pause()
+            recorder.flush()
+            assertEquals("new", sink.saved.last().first)
+            assertTrue(sink.saved.none { it.first == "old" })
+        }
 }

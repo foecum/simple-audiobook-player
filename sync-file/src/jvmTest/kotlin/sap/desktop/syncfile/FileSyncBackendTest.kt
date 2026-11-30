@@ -247,4 +247,23 @@ class FileSyncBackendTest {
                 )
             assertEquals(listOf("devA"), state.changeSets.map { it.deviceId })
         }
+
+    @Test
+    fun aLockTakenOverByAnotherDeviceIsNotRemoved() =
+        runTest {
+            val lock = StateLock(folder, { now }, attempts = 1, backoffMs = 0)
+            val lockFile = folder.resolve(LockfilePolicy.FILE_NAME)
+            lock.withLock {
+                // Meanwhile another device broke this lock as stale and took it.
+                Files.writeString(lockFile, "${now + 1} someone-else")
+            }
+            assertEquals("${now + 1} someone-else", Files.readString(lockFile))
+        }
+
+    @Test
+    fun aLockStillOursIsRemoved() =
+        runTest {
+            StateLock(folder, { now }, attempts = 1, backoffMs = 0).withLock { }
+            assertFalse(LockfilePolicy.FILE_NAME in files())
+        }
 }
