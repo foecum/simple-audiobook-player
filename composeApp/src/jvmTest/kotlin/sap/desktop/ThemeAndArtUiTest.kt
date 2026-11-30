@@ -16,7 +16,8 @@ class ThemeAndArtUiTest {
     @Test
     fun theModeIsChosenFromTheThemeMenuAndSaved() =
         uiTest {
-            test.tap("themeMenuButton")
+            test.tap("settingsButton")
+            test.shows("settingsPage")
             test.tap("themeMode-DARK")
             test.waitUntil(timeoutMillis = WAIT_MS) { config.settings.theme == Theme.DARK }
             assertTrue(config.settings.updatedAt > 0, "a synced setting bumps updatedAt")
@@ -25,7 +26,8 @@ class ThemeAndArtUiTest {
     @Test
     fun anAccentIsChosenFromTheSwatches() =
         uiTest {
-            test.tap("themeMenuButton")
+            test.tap("settingsButton")
+            test.shows("settingsPage")
             test.tap("themeAccent-TEAL")
             test.waitUntil(timeoutMillis = WAIT_MS) { config.settings.accent == Accent.TEAL }
             test.tap("themeAccent-GLASS")
@@ -35,7 +37,8 @@ class ThemeAndArtUiTest {
     @Test
     fun theBackgroundTintIsAnOption() =
         uiTest {
-            test.tap("themeMenuButton")
+            test.tap("settingsButton")
+            test.shows("settingsPage")
             test.tap("themeAmbient")
             test.waitUntil(timeoutMillis = WAIT_MS) { config.settings.ambientBackground }
         }

@@ -41,14 +41,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import sap.desktop.model.Book
-import sap.desktop.model.Settings
 import sap.desktop.ui.art.ArtImage
 import sap.desktop.ui.art.rememberArt
 import sap.desktop.ui.books.BooksPane
+import sap.desktop.ui.books.BooksPaneData
 import sap.desktop.ui.player.PlayerData
-import sap.desktop.ui.theme.ThemeMenuButton
+import sap.desktop.ui.settings.SettingsActions
+import sap.desktop.ui.settings.SettingsScreen
 
-private val SIDE_PANE_WIDTH = 300.dp
+private val SIDE_PANE_WIDTH = 340.dp
 private val CHAPTERS_PANE_WIDTH = 250.dp
 private val EMBEDDED_CHAPTERS_HEIGHT = 320.dp
 private const val AMBIENT_ALPHA = 0.35f
@@ -64,10 +65,12 @@ internal fun MainScreen(app: AppViewModels) {
     val settings by app.settings.settings.collectAsState()
     val notice by app.artChooser.notice.collectAsState()
     val waveform by app.waveform.state.collectAsState()
+    val audio by app.audio.state.collectAsState()
     val art = rememberArt(app.art, player.book, ART_PX)
-    val data = PlayerData(player, chapters, art, notice, waveform)
+    val data = PlayerData(player, chapters, art, notice, waveform, audio)
     val ambient = settings?.ambientBackground == true && art != null
     var immersive by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()) {
             if (ambient && art != null) {
@@ -79,7 +82,7 @@ internal fun MainScreen(app: AppViewModels) {
                     alpha = AMBIENT_ALPHA,
                 )
             }
-            Layout(app, data, ambient) { immersive = true }
+            Layout(app, data, ambient, { settingsOpen = true }) { immersive = true }
             AnimatedVisibility(
                 visible = immersive && player.book != null,
                 enter = fadeIn() + scaleIn(initialScale = 0.92f),
@@ -92,6 +95,18 @@ internal fun MainScreen(app: AppViewModels) {
                 ) {
                     immersive = false
                 }
+            }
+            if (settingsOpen) {
+                val library by app.library.state.collectAsState()
+                SettingsScreen(
+                    settings,
+                    library,
+                    SettingsActions(
+                        onBack = { settingsOpen = false },
+                        onChooseFolder = app.library::chooseFolder,
+                        onChange = app.settings::updateSynced,
+                    ),
+                )
             }
         }
     }
@@ -109,25 +124,35 @@ private fun Layout(
     app: AppViewModels,
     data: PlayerData,
     ambient: Boolean,
+    openSettings: () -> Unit,
     openImmersive: () -> Unit,
 ) {
     val library by app.library.state.collectAsState()
     val bookmarks by app.bookmarks.state.collectAsState()
-    val settings by app.settings.settings.collectAsState()
     var page by remember { mutableStateOf(Page.LIBRARY) }
     val actions = playerActions(app, openImmersive)
     val chapterActions = chapterActions(app)
-    val libraryActions = libraryActions(app) { page = Page.PLAYING }
-    val panes =
-        Panes(
-            chapters = { m -> ChaptersPane(data.chapters, bookmarks, actions, chapterActions, m) },
-            player = { m, below -> PlayerPane(data, actions, chapterActions, m, below) },
-            books = { m -> BooksPane(library, app.art, data.state.book?.id, libraryActions, m) },
-        )
+    val libraryActions = libraryActions(app, openSettings) { page = Page.PLAYING }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val mode = layoutFor(maxWidth)
+        val panes =
+            Panes(
+                chapters = { m ->
+                    ChaptersPane(data.chapters, bookmarks, actions, chapterActions, m)
+                },
+                player = { m, below -> PlayerPane(data, actions, chapterActions, m, below) },
+                books = { m ->
+                    val pane =
+                        BooksPaneData(
+                            library,
+                            data.state.book?.id,
+                            showHeader =
+                                mode == LayoutMode.ONE_PANE,
+                        )
+                    BooksPane(pane, app.art, libraryActions, m)
+                },
+            )
         Column(Modifier.fillMaxSize().testTag("layout-$mode")) {
-            TopBar(settings, app)
             Box(Modifier.weight(1f)) {
                 when (mode) {
                     LayoutMode.THREE_PANE -> ThreePanes(panes, ambient)
@@ -136,7 +161,10 @@ private fun Layout(
                         Panel(Modifier.fillMaxSize().padding(8.dp), ambient) {
                             when (page) {
                                 Page.LIBRARY -> panes.books(Modifier.fillMaxSize())
-                                Page.PLAYING -> panes.player(Modifier.fillMaxSize()) {}
+                                Page.PLAYING ->
+                                    panes.player(Modifier.fillMaxSize()) {
+                                        PlayerExtras(data, actions, chapterActions)
+                                    }
                                 Page.CHAPTERS -> panes.chapters(Modifier.fillMaxSize())
                             }
                         }
@@ -151,6 +179,8 @@ private fun Layout(
                     }
                 }
                 BottomNavigation(page) { page = it }
+            } else {
+                BottomStrip(data, actions, chapterActions, openSettings, ambient)
             }
         }
     }
@@ -186,28 +216,7 @@ private fun TwoPanes(
 }
 
 @Composable
-private fun TopBar(
-    settings: Settings?,
-    app: AppViewModels,
-) {
-    Row(
-        Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            "Simple Audiobook Player",
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        settings?.let { ThemeMenuButton(it, app.settings::updateSynced) }
-    }
-}
-
-@Composable
-private fun Panel(
+internal fun Panel(
     modifier: Modifier,
     ambient: Boolean,
     content: @Composable () -> Unit,

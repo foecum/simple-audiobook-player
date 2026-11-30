@@ -1,0 +1,166 @@
+package sap.desktop.ui.settings
+
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import sap.desktop.model.Settings
+import sap.desktop.ui.library.LibraryUiState
+import sap.desktop.ui.library.statusText
+import sap.desktop.ui.logo.AppLogo
+
+/** The app's version, as shown in About. Kept equal to the packaged version by a test. */
+internal const val APP_VERSION = "0.1.0"
+
+private val PAGE_MAX_WIDTH = 640.dp
+private val LOGO_SIZE = 64.dp
+
+/** What the settings page needs from the app. */
+internal class SettingsActions(
+    val onBack: () -> Unit,
+    val onChooseFolder: () -> Unit,
+    val onChange: ((Settings) -> Settings) -> Unit,
+)
+
+/**
+ * The settings page, over the whole window: the library folder, appearance, and About. Escape or
+ * the back button returns to the player.
+ */
+@Composable
+internal fun SettingsScreen(
+    settings: Settings?,
+    library: LibraryUiState,
+    actions: SettingsActions,
+) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .testTag("settingsPage")
+                .focusRequester(focus)
+                .focusable()
+                .onPreviewKeyEvent { event ->
+                    val escape = event.key == Key.Escape && event.type == KeyEventType.KeyDown
+                    if (escape) actions.onBack()
+                    escape
+                },
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier
+                    .widthIn(
+                        max = PAGE_MAX_WIDTH,
+                    ).fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = actions.onBack,
+                        modifier = Modifier.testTag("settingsBack"),
+                    ) { Text("‹ Back") }
+                    Text("Settings", style = MaterialTheme.typography.headlineSmall)
+                }
+                Section("Library") { LibrarySection(library, actions.onChooseFolder) }
+                if (settings !=
+                    null
+                ) {
+                    Section("Appearance") { AppearanceSection(settings, actions.onChange) }
+                }
+                Section("About") { AboutSection() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Section(
+    title: String,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun LibrarySection(
+    library: LibraryUiState,
+    onChooseFolder: () -> Unit,
+) {
+    Text("Audiobook folder", style = MaterialTheme.typography.labelLarge)
+    SelectionContainer {
+        Text(
+            library.rootPath ?: "No folder chosen yet",
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.testTag("libraryPath"),
+        )
+    }
+    Text(
+        statusText(library.status),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testTag("libraryStatus"),
+    )
+    Button(onClick = onChooseFolder, modifier = Modifier.testTag("changeFolder")) {
+        Text(if (library.rootPath == null) "Choose folder…" else "Change folder…")
+    }
+}
+
+@Composable
+private fun AboutSection() {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppLogo(LOGO_SIZE, Modifier.testTag("aboutLogo"))
+        Column {
+            Text("Simple Audiobook Player", style = MaterialTheme.typography.titleSmall)
+            Text("Version $APP_VERSION", modifier = Modifier.testTag("appVersion"))
+            Text(
+                "Plays your own audiobooks. No accounts, no ads, no tracking.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}

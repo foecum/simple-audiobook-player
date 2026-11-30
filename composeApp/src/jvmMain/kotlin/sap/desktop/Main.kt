@@ -18,7 +18,9 @@ import sap.desktop.playback.Player
 import sap.desktop.playback.ProgressRecorder
 import sap.desktop.playback.VlcPeakAnalyzer
 import sap.desktop.ui.MissingLibVlcScreen
+import sap.desktop.ui.logo.LogoPainter
 import sap.desktop.ui.main.AppViewModels
+import sap.desktop.ui.player.PlayerViewModel
 import java.awt.Dimension
 import java.io.IOException
 import java.nio.file.Files
@@ -46,7 +48,7 @@ private fun showMissingLibVlc() {
     val hint = LibVlc.installHint(osRelease, System.getProperty("os.name"))
     Napier.e("LibVLC not found. $hint")
     application {
-        Window(onCloseRequest = ::exitApplication, title = APP_TITLE) {
+        Window(onCloseRequest = ::exitApplication, title = APP_TITLE, icon = LogoPainter()) {
             MissingLibVlcScreen(installHint = hint, onQuit = ::exitApplication)
         }
     }
@@ -55,6 +57,7 @@ private fun showMissingLibVlc() {
 private fun runApp() {
     val koin = startKoin { modules(appModule) }.koin
     val recorder = koin.get<ProgressRecorder>().also { it.start() }
+    koin.get<PlayerViewModel>().restoreLastListened()
     application {
         Window(
             onCloseRequest = {
@@ -70,6 +73,7 @@ private fun runApp() {
                 }
             },
             title = APP_TITLE,
+            icon = LogoPainter(),
             state = rememberWindowState(size = DpSize(WINDOW_WIDTH.dp, WINDOW_HEIGHT.dp)),
         ) {
             LaunchedEffect(Unit) { window.minimumSize = Dimension(MIN_WIDTH, MIN_HEIGHT) }

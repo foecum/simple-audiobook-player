@@ -12,6 +12,8 @@ public data class PlayerState(
     val positionMs: Long = 0,
     /** Null when the book's length is unknown. */
     val durationMs: Long? = null,
+    /** Playback speed, 1.0 being normal. */
+    val speed: Float = 1.0f,
     /** Why the book cannot be played, or null. Shown to the user as is. */
     val error: String? = null,
 )
@@ -47,6 +49,12 @@ public interface Player : AutoCloseable {
      * Pausing or playing during the fade ends it. Does nothing unless playing.
      */
     public fun fadeOutAndPause(durationMs: Long = DEFAULT_FADE_MS)
+
+    /** Sets the playback speed, clamped to [MIN_SPEED]..[MAX_SPEED]. Positions are book time. */
+    public fun setSpeed(speed: Float)
+
+    /** Amplifies the audio by [db] decibels, from 0 up to [MAX_BOOST_DB]. */
+    public fun setVolumeBoost(db: Float)
 
     /** Moves to [positionMs], clamped to the book. Keeps the current play/pause state. */
     public fun seekTo(positionMs: Long)

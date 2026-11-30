@@ -5,17 +5,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import sap.desktop.database.BookRepository
 import sap.desktop.database.ProgressRepository
 import sap.desktop.model.Book
+import sap.desktop.platform.SettingsHolder
 import sap.desktop.playback.PlaybackState
 import sap.desktop.playback.Player
 import sap.desktop.playback.PlayerState
 import sap.desktop.playback.ProgressRecorder
 import sap.desktop.playback.SleepTimer
 import sap.desktop.playback.SleepTimerState
+import sap.desktop.ui.books.lastListened
 
 internal data class PlayerUiState(
     val book: Book? = null,
@@ -31,12 +34,14 @@ internal data class PlayerUiState(
 }
 
 /** The open book and what the [Player] is doing with it. */
+@Suppress("LongParameterList") // Collaborators of one view model; each has one job.
 internal class PlayerViewModel(
     private val player: Player,
     private val books: BookRepository,
     private val progress: ProgressRepository,
     private val recorder: ProgressRecorder,
     private val timer: SleepTimer,
+    private val settings: SettingsHolder,
     private val scope: CoroutineScope,
 ) {
     private val book = MutableStateFlow<Book?>(null)
@@ -66,8 +71,22 @@ internal class PlayerViewModel(
                 } else {
                     progress.get(bookId)?.positionMs ?: 0
                 }
+            // The book's own speed, else the speed last chosen. Set before loading so that merely
+            // opening a book never looks like a change worth saving.
+            val speed =
+                progress.get(bookId)?.speed?.takeIf { it > 0f }
+                    ?: settings.settings.value?.playbackSpeed
+            speed?.let(player::setSpeed)
             book.value = opened
             player.load(opened, startMs)
+        }
+    }
+
+    /** Opens the book listened to most recently, unless something is already open. */
+    fun restoreLastListened() {
+        scope.launch {
+            val last = lastListened(books.observeActive().first(), progress.observeAll().first())
+            if (last != null && player.state.value.bookId == null) open(last.id)
         }
     }
 

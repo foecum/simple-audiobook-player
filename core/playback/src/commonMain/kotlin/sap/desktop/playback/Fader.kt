@@ -6,12 +6,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Ramps an [AudioEngine]'s volume linearly from full to silence, then calls [onSilent]. The
- * caller pauses there. Cancelling (also needed after [onSilent]) puts the volume back at once.
+ * Ramps an [AudioEngine]'s volume linearly from [fullVolume] (normal, or boosted) to silence,
+ * then calls [onSilent]. The caller pauses there. Cancelling (also needed after [onSilent]) puts
+ * the volume back to [fullVolume] at once.
  */
 internal class Fader(
     private val engine: AudioEngine,
     private val scope: CoroutineScope,
+    private val fullVolume: () -> Int,
     private val onSilent: () -> Unit,
 ) {
     private var job: Job? = null
@@ -23,9 +25,10 @@ internal class Fader(
         val steps = (durationMs / STEP_MS).toInt().coerceAtLeast(1)
         job =
             scope.launch {
+                val full = fullVolume()
                 for (step in 1..steps) {
                     delay(durationMs / steps)
-                    engine.setVolume(FULL_VOLUME - FULL_VOLUME * step / steps)
+                    engine.setVolume(full - full * step / steps)
                 }
                 job = null
                 onSilent()
@@ -36,12 +39,11 @@ internal class Fader(
     fun cancel() {
         job?.cancel()
         job = null
-        if (altered) engine.setVolume(FULL_VOLUME)
+        if (altered) engine.setVolume(fullVolume())
         altered = false
     }
 
     private companion object {
         const val STEP_MS = 100L
-        const val FULL_VOLUME = 100
     }
 }

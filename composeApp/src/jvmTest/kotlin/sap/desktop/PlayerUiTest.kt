@@ -38,6 +38,10 @@ private class BrokenPlayer : Player {
 
     override fun fadeOutAndPause(durationMs: Long) = Unit
 
+    override fun setSpeed(speed: Float) = Unit
+
+    override fun setVolumeBoost(db: Float) = Unit
+
     override fun seekTo(positionMs: Long) = Unit
 
     override fun close() = Unit

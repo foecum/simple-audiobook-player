@@ -7,7 +7,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import sap.desktop.database.AppDatabase
 import sap.desktop.model.Book
@@ -33,6 +32,7 @@ import sap.desktop.ui.art.ArtViewModel
 import sap.desktop.ui.art.ImagePicker
 import sap.desktop.ui.library.LibraryViewModel
 import sap.desktop.ui.main.AppViewModels
+import sap.desktop.ui.player.AudioViewModel
 import sap.desktop.ui.player.BookmarkViewModel
 import sap.desktop.ui.player.ChapterViewModel
 import sap.desktop.ui.player.PlayerViewModel
@@ -75,13 +75,16 @@ internal class FakeImagePicker(
 }
 
 internal class FakeStatusSource(
-    private val status: Flow<LibraryStatus> = flowOf(LibraryStatus.Synced(0)),
+    initial: LibraryStatus = LibraryStatus.Synced(0),
 ) : LibraryStatusSource {
     val watched = mutableListOf<String>()
 
+    /** What the watcher reports; change it to simulate the folder going away. */
+    val current = MutableStateFlow(initial)
+
     override fun statuses(rootPath: String): Flow<LibraryStatus> {
         watched += rootPath
-        return status
+        return current
     }
 }
 
@@ -161,14 +164,24 @@ internal class AppModels(
     val folderPicker: FakeFolderPicker = FakeFolderPicker(),
     val imagePicker: FakeImagePicker = FakeImagePicker(),
     val analyzer: FakePeakAnalyzer = FakePeakAnalyzer(),
+    val status: FakeStatusSource = FakeStatusSource(),
 ) {
     val settings = SettingsHolder(config, scope)
     val library =
-        LibraryViewModel(db.books, db.progress, settings, folderPicker, FakeStatusSource(), scope)
+        LibraryViewModel(db.books, db.progress, settings, folderPicker, status, scope)
     private val recorder =
         ProgressRecorder(player, RepositoryProgressSink(db.progress, db.books), scope)
     val playerModel =
-        PlayerViewModel(player, db.books, db.progress, recorder, SleepTimer(player, scope), scope)
+        PlayerViewModel(
+            player,
+            db.books,
+            db.progress,
+            recorder,
+            SleepTimer(player, scope),
+            settings,
+            scope,
+        )
+    val audio = AudioViewModel(player, recorder, settings, scope)
     private val all =
         AppViewModels(
             library,
@@ -187,6 +200,7 @@ internal class AppModels(
                 ),
                 scope,
             ),
+            audio,
         )
 
     init {

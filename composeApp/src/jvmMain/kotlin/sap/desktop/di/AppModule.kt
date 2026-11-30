@@ -46,6 +46,7 @@ import sap.desktop.ui.art.ArtViewModel
 import sap.desktop.ui.art.ImagePicker
 import sap.desktop.ui.library.LibraryViewModel
 import sap.desktop.ui.main.AppViewModels
+import sap.desktop.ui.player.AudioViewModel
 import sap.desktop.ui.player.BookmarkViewModel
 import sap.desktop.ui.player.ChapterViewModel
 import sap.desktop.ui.player.PlayerViewModel
@@ -82,11 +83,19 @@ internal val appModule =
         single<ChapterProbe> { VlcChapterProbe() }
         single<Player> {
             val settings = get<SettingsHolder>()
+            val waveformLater = lazy { get<WaveformViewModel>() }
             TimelinePlayer(
                 engine = VlcEngine("--no-video"),
                 source = get(),
                 scope = get(),
-                settings = PlaybackSettings(settings::autoRewind, settings::stopAtChapterEnd),
+                settings =
+                    PlaybackSettings(
+                        autoRewind = settings::autoRewind,
+                        stopAtChapterEnd = settings::stopAtChapterEnd,
+                        skipSilence = settings::skipSilence,
+                        // Looked up when needed: the waveform view model depends on the player.
+                        waveform = { waveformLater.value.state.value.waveform },
+                    ),
                 chapterProbe = get(),
             )
         }
@@ -94,7 +103,7 @@ internal val appModule =
         single<ProgressSink> { RepositoryProgressSink(get(), get()) }
         single { ProgressRecorder(get(), get(), get()) }
         single { LibraryViewModel(get(), get(), get(), get(), get(), get()) }
-        single { PlayerViewModel(get(), get(), get(), get(), get(), get()) }
+        single { PlayerViewModel(get(), get(), get(), get(), get(), get(), get()) }
         single { BookmarkViewModel(get(), get(), get(), get()) }
         single { ChapterViewModel(get(), get(), get(), get()) }
         single<ArtStore> { LibraryArtStore(get(), AppPaths.dataDir().resolve(COVERS_DIR)) }
@@ -114,5 +123,6 @@ internal val appModule =
             )
         }
         single { WaveformViewModel(get<PlayerViewModel>().state.map { it.book }, get(), get()) }
-        single { AppViewModels(get(), get(), get(), get(), get(), get(), get()) }
+        single { AudioViewModel(get(), get(), get(), get()) }
+        single { AppViewModels(get(), get(), get(), get(), get(), get(), get(), get()) }
     }

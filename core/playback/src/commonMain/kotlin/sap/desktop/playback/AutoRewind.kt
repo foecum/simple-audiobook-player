@@ -44,4 +44,8 @@ internal class AutoRewindPolicy(
 public class PlaybackSettings(
     public val autoRewind: () -> AutoRewind = { AutoRewind.DEFAULT },
     public val stopAtChapterEnd: () -> Boolean = { false },
+    /** Whether long silences are skipped. */
+    public val skipSilence: () -> Boolean = { false },
+    /** The waveform of the loaded book, used to find silences, or null if not known yet. */
+    public val waveform: () -> Waveform? = { null },
 )

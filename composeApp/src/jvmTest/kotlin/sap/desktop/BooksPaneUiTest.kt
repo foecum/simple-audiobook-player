@@ -50,6 +50,7 @@ class BooksPaneUiTest {
     fun searchNarrowsTheListAndSaysWhenNothingMatches() =
         uiTest {
             test.shows("book-a")
+            test.tap("searchButton")
             test.onNodeWithTag("searchField").performTextInput("emm")
             test.shows("book-b")
             test.hides("book-a")
@@ -61,6 +62,7 @@ class BooksPaneUiTest {
     @Test
     fun searchFindsByAuthorToo() =
         uiTest {
+            test.tap("searchButton")
             test.onNodeWithTag("searchField").performTextInput("austen")
             test.shows("book-b")
             test.hides("book-a")
@@ -124,21 +126,13 @@ class BooksPaneUiTest {
         }
 
     @Test
-    fun theLibraryFolderAndStatusAreShown() =
-        uiTest {
-            test.shows("libraryStatus")
-            test.onNodeWithTag("libraryStatus").assertTextEquals("Up to date")
-            test.shows("changeFolder")
-        }
-
-    @Test
     fun firstLaunchAsksForAFolderAndSavesTheChoice() =
         uiTest(root = null) {
             test.shows("chooseFolder")
             models.folderPicker.answer = "/books"
             test.tap("chooseFolder")
             test.waitUntil(timeoutMillis = WAIT_MS) { config.settings.libraryRootPath == "/books" }
-            test.shows("searchField")
+            test.shows("searchButton")
         }
 
     @Test

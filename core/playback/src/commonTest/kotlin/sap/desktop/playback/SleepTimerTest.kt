@@ -177,4 +177,13 @@ class SleepTimerTest {
             timer.startAtChapterEnd()
             assertEquals(SleepTimerState.Running(10_000, atChapterEnd = true), timer.state.value)
         }
+
+    @Test
+    fun endOfChapterCountsRealTimeAtHigherSpeeds() =
+        run { player, timer ->
+            player.setSpeed(2f)
+            player.play()
+            timer.startAtChapterEnd()
+            assertEquals(SleepTimerState.Running(15_000, atChapterEnd = true), timer.state.value)
+        }
 }

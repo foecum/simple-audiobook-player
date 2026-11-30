@@ -65,3 +65,20 @@ internal fun groupBooks(
 
 private fun Book.matches(needle: String): Boolean =
     title.contains(needle, ignoreCase = true) || author?.contains(needle, ignoreCase = true) == true
+
+/**
+ * The book to pick up where you left off: of the books that are not finished, the one with the
+ * most recently saved listening position past the start. A finished book is never chosen,
+ * because opening one starts it over.
+ */
+internal fun lastListened(
+    books: List<Book>,
+    progress: List<Progress>,
+): Book? {
+    val byBook = progress.filter { it.positionMs > 0 }.associateBy { it.bookId }
+    return books
+        .filter { !it.completed }
+        .mapNotNull { book -> byBook[book.id]?.let { book to it.updatedAt } }
+        .maxByOrNull { it.second }
+        ?.first
+}

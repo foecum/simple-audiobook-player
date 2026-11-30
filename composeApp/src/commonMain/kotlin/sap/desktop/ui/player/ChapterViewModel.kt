@@ -17,6 +17,8 @@ internal data class ChapterUiState(
     /** Index into [chapters] of the chapter being played, or -1. */
     val currentIndex: Int = -1,
     val stopAtChapterEnd: Boolean = false,
+    /** How far through the current chapter you are, 0 to 1. */
+    val currentProgress: Float = 0f,
 ) {
     /** Chapter controls only make sense when there is more than one chapter. */
     val hasChapters: Boolean get() = chapters.size > 1
@@ -35,7 +37,13 @@ internal class ChapterViewModel(
             player.state,
             settings.stopAtChapterEndFlow,
         ) { chapters, playback, stop ->
-            ChapterUiState(chapters, ChapterNavigation.indexAt(chapters, playback.positionMs), stop)
+            val index = ChapterNavigation.indexAt(chapters, playback.positionMs)
+            ChapterUiState(
+                chapters,
+                index,
+                stop,
+                progressInChapter(chapters, index, playback.positionMs, playback.durationMs),
+            )
         }.stateIn(scope, SharingStarted.Eagerly, ChapterUiState())
 
     fun next() {
@@ -56,4 +64,22 @@ internal class ChapterViewModel(
     }
 
     fun setStopAtChapterEnd(enabled: Boolean) = settings.setStopAtChapterEnd(enabled)
+}
+
+/** The fraction of chapter [index] that has been played at [positionMs]. */
+private fun progressInChapter(
+    chapters: List<Chapter>,
+    index: Int,
+    positionMs: Long,
+    durationMs: Long?,
+): Float {
+    val start = chapters.getOrNull(index)?.startMs ?: return 0f
+    val end = ChapterNavigation.endOf(chapters, durationMs ?: positionMs, positionMs)
+    return if (end >
+        start
+    ) {
+        ((positionMs - start).toFloat() / (end - start)).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
 }

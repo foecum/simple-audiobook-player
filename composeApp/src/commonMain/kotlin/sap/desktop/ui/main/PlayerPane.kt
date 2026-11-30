@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -79,8 +80,6 @@ internal fun PlayerPane(
         TitleBlock(state, chapters)
         SeekRow(state, actions)
         TransportControls(state, chapters, actions, chapterActions)
-        ActionStrip(state, chapters.hasChapters, actions, chapterActions)
-        WaveformView(data.waveform, data.progress, Modifier.padding(top = 12.dp))
         data.notice?.let { Notice(it, actions.onDismissNotice) }
         below()
     }
@@ -133,4 +132,16 @@ private fun Notice(
         )
         TextButton(onClick = onDismiss) { Text("Dismiss") }
     }
+}
+
+/** The buttons and waveform that sit under the player when there is no bottom strip. */
+@Composable
+internal fun PlayerExtras(
+    data: PlayerData,
+    actions: PlayerActions,
+    chapterActions: ChapterActions,
+) {
+    if (data.state.book == null) return
+    ActionStrip(data, actions, chapterActions, modifier = Modifier.fillMaxWidth())
+    WaveformView(data.waveform, data.progress, Modifier.padding(top = 12.dp))
 }

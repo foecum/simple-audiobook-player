@@ -14,3 +14,6 @@ internal fun formatTime(ms: Long): String {
     val ss = seconds.toString().padStart(2, '0')
     return if (hours > 0) "$hours:$mm:$ss" else "$mm:$ss"
 }
+
+/** A speed as shown to the user: `1×`, `1.25×`, `0.75×`. Speeds move in steps of 0.05. */
+internal fun formatSpeed(speed: Float): String = speed.toString().removeSuffix(".0") + "×"

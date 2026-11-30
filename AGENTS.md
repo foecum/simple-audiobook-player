@@ -85,8 +85,9 @@ simple-audiobook-player/
 │       │   │   ├── library/        # library view model
 │       │   │   ├── player/         # transport, chapters, bookmarks, sleep timer
 │       │   │   ├── art/            # art store interface, image helpers
-│       │   │   ├── theme/          # palettes, theme menu
-│       │   │   └── settings/
+│       │   │   ├── theme/          # palettes, theme
+│       │   │   ├── logo/           # the app logo, drawn in code
+│       │   │   └── settings/       # the settings page
 │       │   └── platform/           # interfaces (ConfigStore, FolderPicker, ...)
 │       ├── jvmMain/kotlin/sap/desktop/
 │       │   ├── Main.kt             # desktop entry point
@@ -103,6 +104,7 @@ simple-audiobook-player/
 ├── sync-file/                      # file-based sync backend (v1)
 ├── sync-server-client/             # Ktor client backend (v2, stubbed)
 ├── packaging/
+│   ├── icons/                      # logo as SVG and PNG (16 to 512), checked by a test
 │   └── simple-audiobook-player.desktop
 └── docs/
 ```
@@ -404,8 +406,11 @@ Build in this order unless told otherwise. Tick a box only when the task meets �
       local cover art, themes (Light/Dark/System + accents), immersive full-window player.
 - [x] 7c. Waveform under the seek bar from real audio peaks, computed in the background and
       cached.
-- [ ] 8. Speed control, volume boost, skip silence (skip-silence last; may ship as
+- [x] 8. Speed control, volume boost, skip silence (skip-silence last; may ship as
       "best effort" with a documented limitation).
+- [x] 7d. Look and feel: settings page (library folder, appearance, About), the logo, the
+      bottom strip, underlined tabs and compact search, last listened book opened at startup.
+      (The rest of item 10's settings are still to do.)
 - [ ] 9. `core/sync` engine + `sync-file` backend + UI settings for choosing sync folder.
       Sync tests come before any UI wiring.
 - [ ] 10. Settings screen with all synced fields + per-device fields clearly separated.

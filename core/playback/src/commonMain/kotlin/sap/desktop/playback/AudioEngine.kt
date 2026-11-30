@@ -64,7 +64,10 @@ public interface AudioEngine : AutoCloseable {
 
     public fun seekTo(timeMs: Long)
 
-    /** Sets the output volume, 100 being normal. Stays in effect across files. */
+    /** Sets the playback speed, 1.0 being normal. Pitch is kept natural. */
+    public fun setRate(rate: Float)
+
+    /** Sets the output volume, 100 being normal (up to 200). Stays in effect across files. */
     public fun setVolume(percent: Int)
 
     /** Stops and forgets the current file. */

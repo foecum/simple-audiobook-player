@@ -11,6 +11,7 @@ internal data class PlayerData(
     /** Something to tell the user, such as why a chosen image could not be used. */
     val notice: String? = null,
     val waveform: WaveformUiState = WaveformUiState(),
+    val audio: AudioUiState = AudioUiState(),
 ) {
     /** How far through the book you are, 0 to 1. */
     val progress: Float

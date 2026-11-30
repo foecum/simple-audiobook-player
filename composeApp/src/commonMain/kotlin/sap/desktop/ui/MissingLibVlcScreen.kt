@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import sap.desktop.ui.logo.AppLogo
 
 private const val APP_NAME = "Simple Audiobook Player"
 
@@ -30,6 +31,7 @@ internal fun MissingLibVlcScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                AppLogo(72.dp)
                 Text(
                     "VLC is required to play audiobooks",
                     style = MaterialTheme.typography.headlineSmall,

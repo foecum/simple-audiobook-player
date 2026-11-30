@@ -149,6 +149,36 @@ class ChapterViewModelTest {
             assertFalse(vm.state.value.hasChapters)
         }
 
+    @Test
+    fun exposesHowFarThroughTheCurrentChapterYouAre() =
+        runTest(UnconfinedTestDispatcher()) {
+            val s = setup()
+            s.player.seekTo(15_000)
+            assertEquals(0.5f, s.chapters.await { it.currentProgress == 0.5f }.currentProgress)
+            s.player.seekTo(30_000)
+            assertEquals(
+                0f,
+                s.chapters
+                    .await {
+                        it.currentIndex == 1 && it.currentProgress == 0f
+                    }.currentProgress,
+            )
+        }
+
+    @Test
+    fun theLastChapterProgressRunsToTheEndOfTheBook() =
+        runTest(UnconfinedTestDispatcher()) {
+            val s = setup()
+            s.player.seekTo(85_000)
+            assertEquals(
+                0.5f,
+                s.chapters
+                    .await {
+                        it.currentIndex == 2 && it.currentProgress == 0.5f
+                    }.currentProgress,
+            )
+        }
+
     private companion object {
         const val WAIT_MS = 5_000L
         const val NOW = 4_242L

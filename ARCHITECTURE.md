@@ -123,6 +123,36 @@ milliseconds.
   published as `PlayerState.error`, and a failure during playback pauses.
 - **`FakePlayer`** is a silent clock used in tests of code above the player.
 
+### Speed, volume boost and skipping silence
+
+- **Speed** (0.5× to 3×, steps of 0.05) goes to LibVLC as the playback rate, which time-stretches
+  so the pitch stays natural. VLC may reset the rate when a file starts, so `TimelinePlayer`
+  gives it the speed again at every file start (`startFile`); a test plays two files at 2× against
+  real VLC to prove it. Positions, chapters, bookmarks and the waveform stay in book time. Things
+  that must follow the clock do: the end-of-chapter sleep timer divides the book time left by
+  the speed, the fade is always 5 real seconds, and the timer's countdown was already real time.
+  Auto-rewind goes back by audio time.
+- **Where the speed is kept.** Each book remembers its own speed in its progress row
+  (`ProgressRecorder` saves it with the position, and a change is saved at once). A book that
+  has never been played starts at `Settings.playbackSpeed`, which every explicit choice updates
+  (so it is the speed last chosen). `PlayerViewModel.open` sets the speed *before* loading, so
+  opening a book never looks like a change that needs saving.
+- **Volume boost** (0 to +6 dB, steps of 1 dB; `Settings.volumeBoostDb`) becomes an engine volume
+  of 100 to 200% (`volumeForBoost`; +6 dB is 199.5%, which VLC's software gain tops out at).
+  It is applied when set and after every file start. The fade-out ramps from the boosted level and
+  restores to it. Loud audio can clip above +3 dB; the menu says so.
+- **Skip silence** (`Settings.skipSilence`) is best effort and uses the waveform: LibVLC 3 has no
+  silence filter. While playing, if the current second and its neighbours are silent
+  (level ≤ 6, about −65 dBFS) for 3 seconds or more, `SilenceSkipper` jumps to half a second
+  before the sound resumes, after keeping the first second of the silence. It never jumps past
+  the next chapter start, never over a silence that runs to the end of the book, and does
+  nothing until the waveform is ready. The limits follow from the one-second waveform: breaths
+  and short pauses are never skipped, and a recording with a high noise floor may never count as
+  silent. After a jump the engine may still report a few times from before it; the player ignores
+  up to three of them, so the position does not flicker back or jump twice.
+- **Testing note.** The tests run LibVLC on its silent "dummy" audio output, which does not report
+  a volume, so the boost level is covered by tests of the calls made, not of what VLC reports.
+
 ### Waveform (`WaveformService`, `VlcPeakAnalyzer`)
 
 The player screen shows the loudness of the whole book under the controls: bars across the full
@@ -224,6 +254,33 @@ command for the distro (from `/etc/os-release`), which can be selected and copie
 
 ## Desktop app (`composeApp`)
 
+### Look and feel
+
+- **Settings page.** The gear (the right end of the bottom strip, or "Settings" in the library
+  header on narrow windows) opens a page over the whole window; Back or Escape returns, and
+  playback is untouched. It holds: *Library* (the folder path, "Change folder…", and the scan
+  status), *Appearance* (mode, accent, cover tint) and *About* (logo, version). Changing the
+  folder happens only here; the one exception is first run, when the books pane shows a "Choose
+  library folder" button because there is nothing else to show yet. If the folder becomes
+  unreadable the books pane shows one thin "Library folder unavailable. Open settings" line.
+  The remaining settings of §13 item 10 will join this page.
+- **Bottom strip.** In the two- and three-pane layouts the waveform, speed, sleep timer, audio,
+  bookmark and art buttons and the settings button sit in one strip across the bottom of the
+  window (the waveform beside the buttons from 900 dp, above them below that). In the one-pane
+  layout they stay under the player controls.
+- **Tabs and search.** The books pane has underlined tabs (All, In progress, New, Done; screen
+  readers get "Not started" and "Completed"), a round search button that opens a compact one-line
+  field in place of the tabs (closing it clears the search), and a single thumbnails/list toggle.
+- **Opening on your last book.** At startup `PlayerViewModel.restoreLastListened` opens (paused,
+  at its saved position and speed) the unfinished book with the most recent saved position past
+  the start (`lastListened`). A finished book is never chosen, because opening one starts it over.
+  Nothing is opened if nothing has been listened to, or if a book is already open.
+- **Logo.** An open book with a sound wave in a purple tile, drawn in code (`drawAppLogo`) so the
+  window icon, About and the missing-LibVLC screen share one source. `packaging/icons` holds the
+  same drawing as SVG and PNG (16 to 512 px, for the `.desktop` file and the package); a test
+  redraws each size and fails if a shipped file has drifted. Below 40 px the wave is two thick
+  bars so it stays readable.
+
 ### Layout
 
 One main screen replaces the old Library and Player screens. `layoutFor(width)` picks the layout
@@ -240,9 +297,8 @@ the view models), the search text, and the current page and immersive flag (in `
 The window's minimum size is 360×560 dp. Long titles wrap to two lines and then truncate; the
 scrollable player keeps every control reachable on short windows.
 
-- **Books pane.** Search (title or author), a folder header with scan status, a thumbnails/list
-  toggle (saved as the device-local `libraryView`), and filter chips: All, In progress, Not
-  started, Completed. All shows the shelves: *In progress* (saved progress past the start,
+- **Books pane.** Search (title or author), a thumbnails/list toggle (saved as the device-local
+  `libraryView`), and tabs: All, In progress, New, Done. All shows the shelves: *In progress* (saved progress past the start,
   newest listening first), *Not started* (newest added first) and *Completed* (collapsed by
   default, most recently finished first). `groupBooks` is a pure function over the books, the
   progress rows (`ProgressRepository.observeAll`) and the query. A tile is the cover with a
@@ -274,7 +330,7 @@ Embedded art is read from the tags each session; it is not written to disk.
 `Theme` (System, Light, Dark) and `Accent` (Purple, Teal, Coral, Blue, Green, Glass) are synced
 settings; `ambientBackground` optionally tints the window with the playing book's art. `Glass` is
 always dark and has translucent-looking panels. Palettes are hand-picked (every primary/on-primary
-pair is tested for 4.5:1 contrast). The theme menu in the title bar changes them at once.
+pair is tested for 4.5:1 contrast). The Appearance section of the settings page changes them at once.
 
 ### Settings and platform seams
 
@@ -295,7 +351,7 @@ pair is tested for 4.5:1 contrast). The theme menu in the title bar changes them
   The database lives under the data dir (`$XDG_DATA_HOME` or `~/.local/share`).
 - **DI.** One Koin module (`di/AppModule.kt`, JVM) wires everything; the app scope runs on
   `Dispatchers.Main` and logs uncaught errors.
-- **Not yet.** A settings screen and a volume control.
+- **Not yet.** A settings screen. There is no master volume slider: the system volume does that.
 
 ### Logging
 

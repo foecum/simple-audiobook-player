@@ -36,10 +36,14 @@ public class TimelinePlayer(
     private var active: Active? = null
     private var loadCount = 0
     private var lastStop: Long? = null
+    private var speed = 1.0f
+    private var boostDb = 0.0f
+    private var skipTarget: Long? = null
+    private var staleEvents = 0
     private val chapterLoader = ChapterLoader(scope, chapterProbe)
     override val chapters: StateFlow<List<Chapter>> = chapterLoader.chapters
     private val rewind = AutoRewindPolicy(timeSource, settings.autoRewind)
-    private val fader = Fader(engine, scope, ::onFadeFinished)
+    private val fader = Fader(engine, scope, { volumeForBoost(boostDb) }, ::onFadeFinished)
     private val listener: Job =
         scope.launch(start = CoroutineStart.UNDISPATCHED) { engine.events.collect(::onEvent) }
 
@@ -53,6 +57,7 @@ public class TimelinePlayer(
         engine.stop()
         active = null
         lastStop = null
+        skipTarget = null
         chapterLoader.clear()
         timeline = Timeline(emptyList())
         mutableState.value =
@@ -60,6 +65,7 @@ public class TimelinePlayer(
                 bookId = book.id,
                 positionMs = startMs.coerceAtLeast(0),
                 durationMs = book.durationMs,
+                speed = speed,
             )
         val files =
             try {
@@ -101,7 +107,7 @@ public class TimelinePlayer(
             engine.resume()
         } else {
             active =
-                Active(spot.index, engine.start(timeline.files[spot.index].path, spot.offsetMs))
+                startFile(spot.index, spot.offsetMs)
         }
         mutableState.update {
             it.copy(
@@ -139,19 +145,36 @@ public class TimelinePlayer(
         val target = positionMs.coerceIn(0, timeline.totalMs)
         rewind.disarm()
         lastStop = null
+        skipTarget = null
         val spot = timeline.locate(target)
         val running = active
         when {
             running != null && running.index == spot.index -> engine.seekTo(spot.offsetMs)
             isLive ->
                 active =
-                    Active(spot.index, engine.start(timeline.files[spot.index].path, spot.offsetMs))
+                    startFile(spot.index, spot.offsetMs)
             else -> {
                 if (running != null) engine.stop()
                 active = null
             }
         }
         mutableState.update { it.copy(positionMs = target) }
+    }
+
+    override fun setSpeed(speed: Float) {
+        this.speed = speed.coerceIn(MIN_SPEED, MAX_SPEED)
+        engine.setRate(this.speed)
+        mutableState.update { it.copy(speed = this.speed) }
+    }
+
+    override fun setVolumeBoost(db: Float) {
+        boostDb = db.coerceIn(0f, MAX_BOOST_DB)
+        // A fade in progress ends at the new level; otherwise the change is heard at once.
+        if (mutableState.value.state !=
+            PlaybackState.FADING
+        ) {
+            engine.setVolume(volumeForBoost(boostDb))
+        }
     }
 
     override fun close() {
@@ -170,11 +193,17 @@ public class TimelinePlayer(
                 val file = timeline.files[running.index]
                 val position =
                     timeline.startOf(running.index) + event.timeMs.coerceIn(0, file.durationMs)
+                if (staleAfterJump(position)) return
                 val boundary = chapterEndPassed(position)
-                if (boundary == null) {
-                    mutableState.update { it.copy(positionMs = position) }
-                } else {
-                    stopAt(boundary, running)
+                val jump = if (boundary == null) silenceJump(position) else null
+                when {
+                    boundary != null -> stopAt(boundary, running)
+                    jump != null -> {
+                        seekTo(jump)
+                        skipTarget = jump
+                        staleEvents = STALE_EVENT_BUDGET
+                    }
+                    else -> mutableState.update { it.copy(positionMs = position) }
                 }
             }
             is EngineEvent.Ended -> onEnded(running)
@@ -209,7 +238,7 @@ public class TimelinePlayer(
                 )
             }
         } else if (next < timeline.files.size) {
-            active = Active(next, engine.start(timeline.files[next].path, 0))
+            active = startFile(next, 0)
             mutableState.update { it.copy(positionMs = timeline.startOf(next)) }
         } else {
             active = null
@@ -221,6 +250,38 @@ public class TimelinePlayer(
                 )
             }
         }
+    }
+
+    /** Where to jump to if [position] is inside a long silence and skipping is on, else null. */
+    private fun silenceJump(position: Long): Long? {
+        val waveform = settings.waveform()
+        val skipping = mutableState.value.state == PlaybackState.PLAYING && settings.skipSilence()
+        if (!skipping || waveform == null) return null
+        val limit = ChapterNavigation.next(chapters.value, position)?.startMs ?: timeline.totalMs
+        return SilenceSkipper.jumpTarget(waveform, position, limit)
+    }
+
+    /**
+     * After a jump the engine may still report a few times from before it. They are ignored, so
+     * the position does not flicker back and no second jump starts; if the engine never lands (the
+     * budget runs out), playback carries on from wherever it is.
+     */
+    private fun staleAfterJump(position: Long): Boolean {
+        val target = skipTarget ?: return false
+        val stale = position < target && staleEvents > 0
+        if (stale) staleEvents-- else skipTarget = null
+        return stale
+    }
+
+    /** Starts a file in the engine at the current speed and boost; VLC may reset them per file. */
+    private fun startFile(
+        index: Int,
+        offsetMs: Long,
+    ): Active {
+        val id = engine.start(timeline.files[index].path, offsetMs)
+        engine.setRate(speed)
+        if (boostDb > 0f) engine.setVolume(volumeForBoost(boostDb))
+        return Active(index, id)
     }
 
     /** The chapter start that playing up to [position] passes, if "stop at chapter end" is on. */
@@ -293,3 +354,5 @@ internal class Timeline(
         return Spot(index, (positionMs - starts[index]).coerceAtMost(files[index].durationMs))
     }
 }
+
+private const val STALE_EVENT_BUDGET = 3

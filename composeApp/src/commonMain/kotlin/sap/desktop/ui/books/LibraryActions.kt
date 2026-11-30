@@ -11,4 +11,5 @@ internal data class LibraryActions(
     val onView: (LibraryView) -> Unit,
     val onChooseFolder: () -> Unit,
     val onOpen: (Book) -> Unit,
+    val onOpenSettings: () -> Unit,
 )

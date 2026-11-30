@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicLong
  *
  * The spread operator copies vlcj's varargs once per file or at startup, never in a hot path.
  */
-@Suppress("SpreadOperator")
+@Suppress("SpreadOperator", "TooManyFunctions") // Implements the whole AudioEngine interface.
 public class VlcEngine(
     vararg libVlcArgs: String = arrayOf("--no-video"),
 ) : AudioEngine {
@@ -85,6 +85,13 @@ public class VlcEngine(
     override fun seekTo(timeMs: Long) {
         player.controls().setTime(timeMs)
     }
+
+    override fun setRate(rate: Float) {
+        player.controls().setRate(rate)
+    }
+
+    /** The rate LibVLC reports (for tests). */
+    internal fun rate(): Float = player.status().rate()
 
     override fun setVolume(percent: Int) {
         player.audio().setVolume(percent)

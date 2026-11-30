@@ -16,6 +16,7 @@ import sap.desktop.model.Chapter
  * stands in for the VLC backend until that exists, and drives tests of everything above the
  * player.
  */
+@Suppress("TooManyFunctions") // Implements the whole Player interface.
 public class FakePlayer(
     private val scope: CoroutineScope,
     private val tickMs: Long = DEFAULT_TICK_MS,
@@ -39,6 +40,7 @@ public class FakePlayer(
         mutableState.value =
             PlayerState(
                 state = PlaybackState.IDLE,
+                speed = mutableState.value.speed,
                 bookId = book.id,
                 positionMs = clamp(startMs, book.durationMs),
                 durationMs = book.durationMs,
@@ -78,6 +80,18 @@ public class FakePlayer(
             }
     }
 
+    override fun setSpeed(speed: Float) {
+        mutableState.update { it.copy(speed = speed.coerceIn(MIN_SPEED, MAX_SPEED)) }
+    }
+
+    /** The boost last asked for; the fake makes no sound, so this is only for tests to read. */
+    public var volumeBoostDb: Float = 0f
+        private set
+
+    override fun setVolumeBoost(db: Float) {
+        volumeBoostDb = db.coerceIn(0f, MAX_BOOST_DB)
+    }
+
     override fun seekTo(positionMs: Long) {
         mutableState.update { current ->
             if (current.bookId == null) {
@@ -107,7 +121,7 @@ public class FakePlayer(
     private fun advance(): Boolean {
         var running = true
         mutableState.update { current ->
-            val next = current.positionMs + tickMs
+            val next = current.positionMs + (tickMs * current.speed).toLong()
             val end = current.durationMs
             if (end != null && next >= end) {
                 running = false

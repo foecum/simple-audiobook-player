@@ -22,3 +22,21 @@ class FormatTest {
         assertEquals("0:00", formatTime(-5))
     }
 }
+
+class SpeedFormatTest {
+    @Test
+    fun wholeSpeedsHaveNoDecimals() {
+        assertEquals("1×", formatSpeed(1.0f))
+        assertEquals("2×", formatSpeed(2.0f))
+        assertEquals("3×", formatSpeed(3.0f))
+    }
+
+    @Test
+    fun otherSpeedsShowTheirDecimals() {
+        assertEquals("1.5×", formatSpeed(1.5f))
+        assertEquals("1.25×", formatSpeed(1.25f))
+        assertEquals("0.75×", formatSpeed(0.75f))
+        assertEquals("0.5×", formatSpeed(0.5f))
+        assertEquals("1.05×", formatSpeed(1.05f))
+    }
+}

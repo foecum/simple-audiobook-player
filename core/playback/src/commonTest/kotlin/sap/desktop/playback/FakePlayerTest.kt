@@ -175,4 +175,25 @@ class FakePlayerTest {
             advanceTimeBy(5_000)
             assertEquals(PlaybackState.PLAYING, player.state.value.state)
         }
+
+    @Test
+    fun speedMakesThePositionAdvanceFaster() =
+        runTest {
+            val player = player()
+            player.load(book())
+            player.setSpeed(2f)
+            player.play()
+            advanceTimeBy(1_050)
+            assertEquals(2_000, player.state.value.positionMs)
+            assertEquals(2f, player.state.value.speed)
+        }
+
+    @Test
+    fun theSpeedSurvivesLoadingABook() =
+        runTest {
+            val player = player()
+            player.setSpeed(1.5f)
+            player.load(book())
+            assertEquals(1.5f, player.state.value.speed)
+        }
 }

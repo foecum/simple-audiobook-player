@@ -34,6 +34,7 @@ public class ProgressRecorder(
     private var ticker: Job? = null
     private var bookId: String? = null
     private var storedMs: Long = 0
+    private var storedSpeed: Float = 1.0f
 
     /** Starts watching the player. */
     public fun start() {
@@ -58,6 +59,7 @@ public class ProgressRecorder(
             stopTicker()
             bookId = state.bookId
             storedMs = state.positionMs
+            storedSpeed = state.speed
         }
         when (state.state) {
             PlaybackState.PLAYING, PlaybackState.FADING -> startTicker()
@@ -91,15 +93,13 @@ public class ProgressRecorder(
 
     private suspend fun save(state: PlayerState) {
         val id = state.bookId ?: return
-        if (id != bookId || state.positionMs == storedMs) return
-        sink.save(id, state.positionMs, SPEED)
+        if (id != bookId || (state.positionMs == storedMs && state.speed == storedSpeed)) return
+        sink.save(id, state.positionMs, state.speed)
         storedMs = state.positionMs
+        storedSpeed = state.speed
     }
 
     public companion object {
         public val DEFAULT_INTERVAL: Duration = 5.seconds
-
-        /** Playback speed is fixed at 1.0 until speed control exists. */
-        private const val SPEED: Float = 1.0f
     }
 }

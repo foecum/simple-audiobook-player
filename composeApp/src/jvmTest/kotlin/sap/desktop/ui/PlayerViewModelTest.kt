@@ -7,10 +7,12 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import sap.desktop.FakeConfigStore
 import sap.desktop.database.AppDatabase
 import sap.desktop.database.Clock
 import sap.desktop.database.DatabaseFactory
 import sap.desktop.platform.RepositoryProgressSink
+import sap.desktop.platform.SettingsHolder
 import sap.desktop.playback.FakePlayer
 import sap.desktop.playback.PlaybackState
 import sap.desktop.playback.ProgressRecorder
@@ -33,13 +35,25 @@ class PlayerViewModelTest {
     @AfterTest
     fun close() = db.close()
 
+    private val config = FakeConfigStore()
+    private lateinit var settings: SettingsHolder
+
     private fun TestScope.viewModel(): PlayerViewModel {
+        settings = SettingsHolder(config, backgroundScope)
         val player = FakePlayer(backgroundScope, tickMs = 100)
         val sink = RepositoryProgressSink(db.progress, db.books)
         val recorder = ProgressRecorder(player, sink, backgroundScope)
         recorder.start()
         val timer = SleepTimer(player, backgroundScope)
-        return PlayerViewModel(player, db.books, db.progress, recorder, timer, backgroundScope)
+        return PlayerViewModel(
+            player,
+            db.books,
+            db.progress,
+            recorder,
+            timer,
+            settings,
+            backgroundScope,
+        )
     }
 
     private suspend fun PlayerViewModel.await(condition: (PlayerUiState) -> Boolean) =
@@ -197,6 +211,47 @@ class PlayerViewModelTest {
             assertEquals(SleepTimerState.Running(15 * 60_000L), vm.state.value.sleepTimer)
             vm.cancelSleepTimer()
             assertEquals(SleepTimerState.Off, vm.state.value.sleepTimer)
+        }
+
+    @Test
+    fun aBookOpensAtItsOwnSavedSpeed() =
+        runTest(UnconfinedTestDispatcher()) {
+            db.books.upsert(testBook("a"))
+            db.progress.save("a", 5_000, 1.75f)
+            assertEquals(1.75f, viewModel().openAndWait("a").playback.speed)
+        }
+
+    @Test
+    fun aBookNeverPlayedOpensAtTheSpeedLastChosen() =
+        runTest(UnconfinedTestDispatcher()) {
+            config.settings = config.settings.copy(playbackSpeed = 1.5f)
+            db.books.upsert(testBook("a"))
+            assertEquals(1.5f, viewModel().openAndWait("a").playback.speed)
+        }
+
+    @Test
+    fun switchingBooksSwitchesToTheNewBooksSpeed() =
+        runTest(UnconfinedTestDispatcher()) {
+            db.books.upsert(testBook("a"))
+            db.books.upsert(testBook("b"))
+            db.progress.save("a", 1_000, 2.0f)
+            db.progress.save("b", 1_000, 1.25f)
+            val vm = viewModel()
+            assertEquals(2.0f, vm.openAndWait("a").playback.speed)
+            assertEquals(1.25f, vm.openAndWait("b").playback.speed)
+        }
+
+    @Test
+    fun openingABookAtAnotherSpeedWritesNothing() =
+        runTest(UnconfinedTestDispatcher()) {
+            config.settings = config.settings.copy(playbackSpeed = 1.5f)
+            db.books.upsert(testBook("a"))
+            db.books.upsert(testBook("b"))
+            val vm = viewModel()
+            vm.openAndWait("a")
+            vm.openAndWait("b")
+            assertNull(db.progress.get("a"))
+            assertNull(db.progress.get("b"))
         }
 
     private companion object {

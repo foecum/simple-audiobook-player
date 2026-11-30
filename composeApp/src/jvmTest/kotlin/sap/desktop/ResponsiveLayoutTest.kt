@@ -58,7 +58,7 @@ class ResponsiveLayoutTest {
                         "booksPane",
                         "playPause",
                         "seekBar",
-                        "searchField",
+                        "searchButton",
                     ),
                 )
             }
@@ -75,7 +75,7 @@ class ResponsiveLayoutTest {
                 assertInside(
                     this,
                     width,
-                    listOf("playerPane", "booksPane", "playPause", "searchField", "waveform"),
+                    listOf("playerPane", "booksPane", "playPause", "searchButton", "waveform"),
                 )
                 // The books pane keeps its width and the player gets the rest.
                 assertTrue(test.bounds("playerPane").width > test.bounds("booksPane").width)
@@ -95,7 +95,7 @@ class ResponsiveLayoutTest {
                     width,
                     listOf(
                         "booksPane",
-                        "searchField",
+                        "searchButton",
                         "nav-LIBRARY",
                         "nav-PLAYING",
                         "nav-CHAPTERS",
@@ -234,6 +234,7 @@ class ResponsiveLayoutTest {
                 tap("book-a")
                 shows("title")
                 tap("playPause")
+                tap("searchButton")
                 onNodeWithTag("searchField").performTextInput("emm")
                 waitUntil(timeoutMillis = WAIT_MS) { app.library.state.value.query == "emm" }
 

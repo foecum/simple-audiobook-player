@@ -55,8 +55,11 @@ public class SleepTimer(
     private fun untilChapterEnd(): Long {
         val current = player.state.value
         val total = current.durationMs ?: current.positionMs
-        return ChapterNavigation.endOf(player.chapters.value, total, current.positionMs) -
-            current.positionMs
+        val bookMs =
+            ChapterNavigation.endOf(player.chapters.value, total, current.positionMs) -
+                current.positionMs
+        // Audio plays faster than the clock at speeds above 1, so the time left is shorter.
+        return (bookMs / current.speed).toLong()
     }
 
     private fun begin(

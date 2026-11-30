@@ -3,6 +3,7 @@ package sap.desktop.ui.main
 import sap.desktop.platform.SettingsHolder
 import sap.desktop.ui.art.ArtViewModel
 import sap.desktop.ui.library.LibraryViewModel
+import sap.desktop.ui.player.AudioViewModel
 import sap.desktop.ui.player.BookmarkViewModel
 import sap.desktop.ui.player.ChapterViewModel
 import sap.desktop.ui.player.PlayerViewModel
@@ -18,6 +19,7 @@ internal class AppViewModels(
     val settings: SettingsHolder,
     val artChooser: ArtViewModel,
     val waveform: WaveformViewModel,
+    val audio: AudioViewModel,
 ) {
     val art get() = artChooser.store
 }

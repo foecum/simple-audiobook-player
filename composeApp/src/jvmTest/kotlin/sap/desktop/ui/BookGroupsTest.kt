@@ -147,4 +147,59 @@ class BookGroupsTest {
                 .fraction,
         )
     }
+
+    private fun p(
+        id: String,
+        position: Long,
+        at: Long,
+    ) = Progress(id, position, 1f, at)
+
+    @Test
+    fun lastListenedIsTheMostRecentlySavedPosition() {
+        val books = listOf(book("a"), book("b"), book("c"))
+        val result =
+            sap.desktop.ui.books.lastListened(
+                books,
+                listOf(p("a", 5, 10), p("b", 5, 30), p("c", 5, 20)),
+            )
+        assertEquals("b", result?.id)
+    }
+
+    @Test
+    fun lastListenedNeverPicksAFinishedBook() {
+        val books = listOf(book("a"), book("b", completed = true))
+        val result =
+            sap.desktop.ui.books
+                .lastListened(books, listOf(p("a", 5, 10), p("b", 5, 99)))
+        assertEquals("a", result?.id)
+    }
+
+    @Test
+    fun lastListenedIgnoresBooksNotStartedAndRowsWithoutAPosition() {
+        val books = listOf(book("a"), book("b"))
+        assertEquals(
+            null,
+            sap.desktop.ui.books
+                .lastListened(books, listOf(p("a", 0, 99))),
+        )
+        assertEquals(
+            null,
+            sap.desktop.ui.books
+                .lastListened(books, emptyList()),
+        )
+        assertEquals(
+            null,
+            sap.desktop.ui.books
+                .lastListened(emptyList(), listOf(p("a", 5, 1))),
+        )
+    }
+
+    @Test
+    fun lastListenedIgnoresProgressOfBooksNoLongerInTheLibrary() {
+        assertEquals(
+            null,
+            sap.desktop.ui.books
+                .lastListened(listOf(book("a")), listOf(p("gone", 5, 99))),
+        )
+    }
 }

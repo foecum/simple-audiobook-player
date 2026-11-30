@@ -45,6 +45,8 @@ internal class SettingsHolder(
 
     fun stopAtChapterEnd(): Boolean = stopAtChapterEndFlow.value
 
+    fun skipSilence(): Boolean = current.value?.skipSilence ?: false
+
     fun setStopAtChapterEnd(enabled: Boolean) = updateSynced { it.copy(stopAtChapterEnd = enabled) }
 
     /** Changes a setting that syncs to other devices, so `updatedAt` is bumped. */

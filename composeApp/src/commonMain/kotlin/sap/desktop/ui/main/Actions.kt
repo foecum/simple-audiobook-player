@@ -6,6 +6,7 @@ import sap.desktop.ui.player.PlayerActions
 
 internal fun libraryActions(
     app: AppViewModels,
+    onOpenSettings: () -> Unit,
     onOpened: () -> Unit,
 ): LibraryActions =
     LibraryActions(
@@ -14,6 +15,7 @@ internal fun libraryActions(
         onToggleCompleted = app.library::toggleCompleted,
         onView = app.library::setView,
         onChooseFolder = app.library::chooseFolder,
+        onOpenSettings = onOpenSettings,
         onOpen = { book ->
             app.player.open(book.id)
             onOpened()
@@ -43,6 +45,10 @@ internal fun playerActions(
         onChooseArt = { bookId()?.let(app.artChooser::choose) },
         onClearArt = { bookId()?.let(app.artChooser::clear) },
         onDismissNotice = app.artChooser::dismissNotice,
+        onSpeed = app.audio::setSpeed,
+        onNudgeSpeed = app.audio::nudgeSpeed,
+        onBoost = app.audio::setBoost,
+        onSkipSilence = app.audio::setSkipSilence,
     )
 }
 

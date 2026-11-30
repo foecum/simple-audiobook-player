@@ -187,7 +187,7 @@ private fun ImmersiveControls(
         TitleBlock(state, chapters, prefix = "imm-")
         SeekRow(state, actions, prefix = "imm-")
         TransportControls(state, chapters, actions, chapterActions, prefix = "imm-")
-        ActionStrip(state, chapters.hasChapters, actions, chapterActions, prefix = "imm-")
+        ActionStrip(data, actions, chapterActions, prefix = "imm-")
         WaveformView(
             data.waveform,
             data.progress,

@@ -15,6 +15,7 @@ class FakeEngine : AudioEngine {
 
     val calls = mutableListOf<String>()
     val volumes = mutableListOf<Int>()
+    val rates = mutableListOf<Float>()
     var lastId = 0L
         private set
 
@@ -36,6 +37,10 @@ class FakeEngine : AudioEngine {
 
     override fun seekTo(timeMs: Long) {
         calls += "seek $timeMs"
+    }
+
+    override fun setRate(rate: Float) {
+        rates += rate
     }
 
     override fun setVolume(percent: Int) {

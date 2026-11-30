@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <title>Simple Audiobook Player</title>
+  <rect x="4" y="4" width="88" height="88" rx="22" fill="#534AB7"/>
+  <path d="M48 72 C38 63 26 61 15 63 L15 33 C26 31 38 33 48 42 C58 33 70 31 81 33 L81 63 C70 61 58 63 48 72 Z" fill="#EEEDFE"/>
+  <line x1="48" y1="42" x2="48" y2="72" stroke="#AFA9EC" stroke-width="2"/>
+  <g stroke="#534AB7" stroke-width="4" stroke-linecap="round">
+    <line x1="30" y1="50" x2="30" y2="56"/>
+    <line x1="38" y1="45" x2="38" y2="61"/>
+    <line x1="58" y1="45" x2="58" y2="61"/>
+    <line x1="66" y1="50" x2="66" y2="56"/>
+  </g>
+</svg>
