@@ -55,7 +55,7 @@ compose.desktop {
                 else -> targetFormats(TargetFormat.Msi)
             }
             packageName = "simple-audiobook-player"
-            packageVersion = "0.1.0"
+            packageVersion = "0.1.1"
             description =
                 "A local-first audiobook player with position memory and optional folder sync"
             vendor = "Fauz Ecum"
@@ -75,7 +75,7 @@ compose.desktop {
                 bundleID = "io.github.foecum.simpleaudiobookplayer"
                 dockName = "Simple Audiobook Player"
                 // macOS packages need a version that starts at 1 or higher.
-                dmgPackageVersion = "1.0.0"
+                dmgPackageVersion = "1.0.1"
             }
             windows {
                 iconFile.set(project.file("../packaging/icons/simple-audiobook-player.ico"))

@@ -41,7 +41,7 @@ import sap.desktop.ui.library.statusText
 import sap.desktop.ui.logo.AppLogo
 
 /** The app's version, as shown in About. Kept equal to the packaged version by a test. */
-internal const val APP_VERSION = "0.1.0"
+internal const val APP_VERSION = "0.1.1"
 
 private val PAGE_MAX_WIDTH = 640.dp
 private val LOGO_SIZE = 64.dp

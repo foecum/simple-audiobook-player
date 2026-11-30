@@ -11,6 +11,7 @@ import androidx.compose.ui.test.pressKey
 import sap.desktop.model.Accent
 import sap.desktop.model.Theme
 import sap.desktop.platform.LibraryStatus
+import sap.desktop.ui.settings.APP_VERSION
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -132,7 +133,7 @@ class SettingsPageUiTest {
         uiTest {
             openSettings()
             test.shows("aboutLogo")
-            test.onNodeWithTag("appVersion").assertTextEquals("Version 0.1.0")
+            test.onNodeWithTag("appVersion").assertTextEquals("Version $APP_VERSION")
         }
 
     @Test

@@ -62,13 +62,13 @@ The pictures show a made-up library and are produced from the real interface (se
 terminal:
 
 ```bash
-wget https://github.com/foecum/simple-audiobook-player/releases/download/v0.1.0/simple-audiobook-player_0.1.0_amd64.deb
+wget https://github.com/foecum/simple-audiobook-player/releases/download/v0.1.1/simple-audiobook-player_0.1.1_amd64.deb
 ```
 
 **Install** it. This also installs LibVLC (`libvlc5` and `vlc-plugin-base`), which plays the audio:
 
 ```bash
-sudo apt install ./simple-audiobook-player_0.1.0_amd64.deb
+sudo apt install ./simple-audiobook-player_0.1.1_amd64.deb
 ```
 
 "Simple Audiobook Player" now appears in your Audio menu; the program itself is under
@@ -191,7 +191,7 @@ A package can only be built on the system it is for, with these extra tools:
 All of them need VLC installed on the machine that runs the app; the packages do not bundle it
 (on Debian the `.deb` installs it for you). The Windows and macOS packages are not signed, so
 Windows SmartScreen or macOS Gatekeeper will warn on first start (on a Mac: right-click the app,
-then Open). The macOS package carries the version `1.0.0` because macOS does not accept a version
+then Open). The macOS package carries version `1.0.1` (for 0.1.1) because macOS does not accept a version
 starting with 0.
 
 ### Regenerating the screenshots
