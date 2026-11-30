@@ -132,4 +132,36 @@ class ProgressAndBookmarkTest {
                 assertTrue(stored?.deleted == true)
             }
         }
+
+    @Test
+    fun allForBookListsTombstonesToo() =
+        runTest {
+            testDb(clock).use { db ->
+                db.books.upsert(book())
+                db.bookmarks.save(bookmark("live"))
+                db.bookmarks.save(bookmark("gone"))
+                db.bookmarks.softDelete("gone")
+                assertEquals(
+                    setOf("live", "gone"),
+                    db.bookmarks
+                        .allForBook("b1")
+                        .map { it.id }
+                        .toSet(),
+                )
+            }
+        }
+
+    @Test
+    fun removeMergedDropsTheBookAndCascades() =
+        runTest {
+            testDb(clock).use { db ->
+                db.books.upsert(book("b1"))
+                db.progress.save("b1", 5, 1f)
+                db.bookmarks.save(bookmark("m1"))
+                db.books.removeMerged("b1")
+                assertEquals(null, db.books.get("b1"))
+                assertEquals(null, db.progress.get("b1"))
+                assertEquals(null, db.bookmarks.get("m1"))
+            }
+        }
 }

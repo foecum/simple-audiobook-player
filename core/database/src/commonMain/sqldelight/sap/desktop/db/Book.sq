@@ -67,3 +67,7 @@ ON CONFLICT(id) DO UPDATE SET
 -- Tombstone compaction. Cascades to progress, bookmarks and chapters.
 purgeTombstones:
 DELETE FROM book WHERE deleted = 1 AND updated_at < :before;
+
+-- Sync only: removes a row that was merged into another book (not a tombstone).
+deleteById:
+DELETE FROM book WHERE id = :id;

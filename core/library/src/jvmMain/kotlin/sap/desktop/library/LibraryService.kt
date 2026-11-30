@@ -19,6 +19,7 @@ public class LibraryService(
     private val books: BookRepository,
     private val clock: Clock = Clock.System,
     private val reconciler: LibraryReconciler = LibraryReconciler { Uuid.random().toString() },
+    private val seenBooks: SeenBooks = MemorySeenBooks(),
 ) : LibrarySync {
     /**
      * @throws LibraryRootUnavailableException if the folder cannot be read. Nothing is
@@ -26,9 +27,10 @@ public class LibraryService(
      */
     override suspend fun sync(root: Path): SyncReport {
         val scan = scanner.scan(root)
-        val plan = reconciler.plan(scan.books, books.all(), clock.nowMs())
+        val plan = reconciler.plan(scan.books, books.all(), clock.nowMs(), seenBooks.load())
         (plan.added + plan.updated).forEach { books.upsert(it) }
         plan.removedIds.forEach { books.softDelete(it) }
+        seenBooks.save(plan.seen)
         return SyncReport(plan.added.size, plan.updated.size, plan.removedIds.size, scan.problems)
     }
 }

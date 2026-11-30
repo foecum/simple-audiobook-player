@@ -94,6 +94,16 @@ public class BookRepository internal constructor(
         }
 
     /**
+     * Sync only: removes the row of a book that has been merged into another one (two devices
+     * had given the same folder different ids). Cascades to its progress, bookmarks and chapters,
+     * so move those first. This is not a delete: nothing is left for other devices to see.
+     */
+    public suspend fun removeMerged(id: String): Unit =
+        withContext(io) {
+            queries.deleteById(id)
+        }
+
+    /**
      * Hard-deletes tombstones older than [olderThanMs], cascading to their progress,
      * bookmarks and chapters. Only call once every device has seen the tombstone.
      */

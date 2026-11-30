@@ -23,6 +23,15 @@ public class BookmarkRepository internal constructor(
             .mapToList(io)
             .map { rows -> rows.map { it.toModel() } }
 
+    /** Every bookmark of [bookId], including tombstones. For sync. */
+    public suspend fun allForBook(bookId: String): List<Bookmark> =
+        withContext(io) {
+            db.bookmarkQueries
+                .selectAllForBook(bookId)
+                .executeAsList()
+                .map { it.toModel() }
+        }
+
     public suspend fun get(id: String): Bookmark? =
         withContext(io) {
             db.bookmarkQueries

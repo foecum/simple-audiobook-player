@@ -64,4 +64,39 @@ class LibraryReconcilerTest {
         assertEquals("id", plan.updated.single().id)
         assertEquals(false, plan.updated.single().deleted)
     }
+
+    @Test
+    fun aBookNeverSeenHereIsNotRemovedWhenItsFolderIsMissing() {
+        val existing = listOf(stored("local", "a"), stored("remote", "b"))
+        val plan = reconciler.plan(listOf(scanned("a")), existing, 1, seen = setOf("local"))
+        assertTrue(plan.removedIds.isEmpty())
+        assertEquals(setOf("local"), plan.seen)
+    }
+
+    @Test
+    fun aBookSeenHereIsRemovedWhenItsFolderGoes() {
+        val existing = listOf(stored("local", "a"), stored("gone", "b"))
+        val plan = reconciler.plan(listOf(scanned("a")), existing, 1, seen = setOf("local", "gone"))
+        assertEquals(listOf("gone"), plan.removedIds)
+        assertEquals(setOf("local"), plan.seen)
+    }
+
+    @Test
+    fun aBookThatAppearsOnDiskBecomesSeen() {
+        val existing = listOf(stored("remote", "b"))
+        val plan =
+            reconciler.plan(
+                listOf(scanned("b"), scanned("c")),
+                existing,
+                1,
+                seen = emptySet(),
+            )
+        assertEquals(setOf("remote", "id-0"), plan.seen)
+    }
+
+    @Test
+    fun withoutAHistoryEveryStoredBookCountsAsSeen() {
+        val plan = reconciler.plan(emptyList(), listOf(stored("old", "a")), 1, seen = null)
+        assertEquals(listOf("old"), plan.removedIds)
+    }
 }

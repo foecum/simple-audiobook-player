@@ -7,6 +7,8 @@ public data class ReconcilePlan(
     val added: List<Book>,
     val updated: List<Book>,
     val removedIds: List<String>,
+    /** The ids of books known to be on this device's disk after the plan is applied. */
+    val seen: Set<String> = emptySet(),
 ) {
     val isEmpty: Boolean get() = added.isEmpty() && updated.isEmpty() && removedIds.isEmpty()
 }
@@ -15,6 +17,10 @@ public data class ReconcilePlan(
  * Compares a scan with the stored books. A book's identity is its relative folder path, so a
  * rescan keeps the existing UUID (and with it progress and bookmarks). Unchanged books yield no
  * change, otherwise every launch would bump `updated_at` and flood sync.
+ *
+ * A book is only removed when its folder is missing *and* it was seen on this device before.
+ * Books that arrived through sync from a device with a different library are not on this disk,
+ * so their absence is not a deletion and must not become a tombstone.
  */
 public class LibraryReconciler(
     private val newId: () -> String,
@@ -23,6 +29,7 @@ public class LibraryReconciler(
         scanned: List<ScannedBook>,
         existing: List<Book>,
         nowMs: Long,
+        seen: Set<String>? = null,
     ): ReconcilePlan {
         val byPath =
             existing
@@ -39,8 +46,13 @@ public class LibraryReconciler(
                 current.deleted || differs(current, book) -> updated += merged(current, book)
             }
         }
-        val removed = existing.filter { !it.deleted && it.folderPath !in scannedPaths }
-        return ReconcilePlan(added, updated, removed.map { it.id })
+        val active = existing.filter { !it.deleted }
+        val knownHere = seen ?: active.map { it.id }.toSet()
+        val removed = active.filter { it.folderPath !in scannedPaths && it.id in knownHere }
+        val onDisk =
+            scanned.mapNotNull { byPath[it.folderPath]?.id } + added.map { it.id }
+        val removedIds = removed.map { it.id }
+        return ReconcilePlan(added, updated, removedIds, knownHere + onDisk - removedIds.toSet())
     }
 
     private fun newBook(
