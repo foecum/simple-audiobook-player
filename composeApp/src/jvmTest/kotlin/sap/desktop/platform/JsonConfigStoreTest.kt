@@ -124,4 +124,30 @@ class JsonConfigStoreTest {
     private companion object {
         const val NOW = 42L
     }
+
+    @Test
+    fun everySettingSurvivesASaveAndLoad() {
+        val changed =
+            runBlocking {
+                val first = store().load()
+                first
+                    .copy(
+                        libraryRootPath = "/books",
+                        theme = Theme.LIGHT,
+                        playbackSpeed = 1.75f,
+                        autoRewindMs = 20_000,
+                        autoRewindThresholdMs = 45_000,
+                        skipSilence = true,
+                        volumeBoostDb = 4.5f,
+                        stopAtChapterEnd = true,
+                        syncBackend = sap.desktop.model.SyncBackendType.FILE,
+                        syncPath = "/shared",
+                        updatedAt = 1234,
+                        accent = sap.desktop.model.Accent.TEAL,
+                        ambientBackground = true,
+                        libraryView = sap.desktop.model.LibraryView.LIST,
+                    ).also { store().save(it) }
+            }
+        assertEquals(changed, runBlocking { store().load() })
+    }
 }

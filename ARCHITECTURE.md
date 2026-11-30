@@ -264,7 +264,11 @@ command for the distro (from `/etc/os-release`), which can be selected and copie
   folder happens only here; the one exception is first run, when the books pane shows a "Choose
   library folder" button because there is nothing else to show yet. If the folder becomes
   unreadable the books pane shows one thin "Library folder unavailable. Open settings" line.
-  The remaining settings of §13 item 10 will join this page.
+  Sections are badged "Shared with your other devices" (Appearance, Playback; saved with
+  `updateSynced`) or "This device only" (Library, Sync, This device; `updateLocal`, which does not
+  bump `updatedAt`). Playback sliders show the value while dragging and save when the drag ends.
+  The default speed there is what books without a speed of their own start at; the Audio menu and
+  the chapters switch change the same settings.
 - **Bottom strip.** In the two- and three-pane layouts the waveform, speed, sleep timer, audio,
   bookmark and art buttons and the settings button sit in one strip across the bottom of the
   window (the waveform beside the buttons from 900 dp, above them below that). In the one-pane

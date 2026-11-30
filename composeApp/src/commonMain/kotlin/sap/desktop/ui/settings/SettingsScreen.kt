@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,6 +33,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import sap.desktop.model.LibraryView
 import sap.desktop.model.Settings
 import sap.desktop.platform.SyncStatus
 import sap.desktop.ui.library.LibraryUiState
@@ -43,12 +45,17 @@ internal const val APP_VERSION = "0.1.0"
 
 private val PAGE_MAX_WIDTH = 640.dp
 private val LOGO_SIZE = 64.dp
+private const val SHARED = "Shared with your other devices"
+private const val THIS_DEVICE = "This device only"
 
 /** What the settings page needs from the app. */
 internal class SettingsActions(
     val onBack: () -> Unit,
     val onChooseFolder: () -> Unit,
+    /** Changes a shared setting: `updatedAt` is bumped so it syncs. */
     val onChange: ((Settings) -> Settings) -> Unit,
+    /** Changes a setting of this device only: nothing is synced. */
+    val onChangeLocal: ((Settings) -> Settings) -> Unit,
     val sync: SyncActions,
 )
 
@@ -103,14 +110,16 @@ internal fun SettingsScreen(
                     ) { Text("‹ Back") }
                     Text("Settings", style = MaterialTheme.typography.headlineSmall)
                 }
-                Section("Library") { LibrarySection(library, actions.onChooseFolder) }
-                if (settings !=
-                    null
-                ) {
-                    Section("Appearance") { AppearanceSection(settings, actions.onChange) }
-                    Section("Sync") { SyncSection(settings, syncStatus, actions.sync) }
+                Section("Library", THIS_DEVICE) {
+                    LibrarySection(library, settings, actions.onChooseFolder, actions.onChangeLocal)
                 }
-                Section("About") { AboutSection() }
+                if (settings != null) {
+                    Section("Appearance", SHARED) { AppearanceSection(settings, actions.onChange) }
+                    Section("Playback", SHARED) { PlaybackSection(settings, actions.onChange) }
+                    Section("Sync", THIS_DEVICE) { SyncSection(settings, syncStatus, actions.sync) }
+                    Section("This device", THIS_DEVICE) { DeviceSection(settings.deviceId) }
+                }
+                Section("About", "") { AboutSection() }
             }
         }
     }
@@ -119,6 +128,7 @@ internal fun SettingsScreen(
 @Composable
 private fun Section(
     title: String,
+    scope: String,
     content: @Composable () -> Unit,
 ) {
     Surface(
@@ -127,7 +137,17 @@ private fun Section(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Column {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                if (scope.isNotEmpty()) {
+                    Text(
+                        scope,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.testTag("scope-$title"),
+                    )
+                }
+            }
             content()
         }
     }
@@ -136,7 +156,9 @@ private fun Section(
 @Composable
 private fun LibrarySection(
     library: LibraryUiState,
+    settings: Settings?,
     onChooseFolder: () -> Unit,
+    onChangeLocal: ((Settings) -> Settings) -> Unit,
 ) {
     Text("Audiobook folder", style = MaterialTheme.typography.labelLarge)
     SelectionContainer {
@@ -154,6 +176,19 @@ private fun LibrarySection(
     )
     Button(onClick = onChooseFolder, modifier = Modifier.testTag("changeFolder")) {
         Text(if (library.rootPath == null) "Choose folder…" else "Change folder…")
+    }
+    if (settings != null) {
+        Text("Show books as", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LibraryView.entries.forEach { view ->
+                FilterChip(
+                    selected = settings.libraryView == view,
+                    onClick = { onChangeLocal { it.copy(libraryView = view) } },
+                    label = { Text(if (view == LibraryView.THUMBNAILS) "Thumbnails" else "List") },
+                    modifier = Modifier.testTag("libraryView-$view"),
+                )
+            }
+        }
     }
 }
 

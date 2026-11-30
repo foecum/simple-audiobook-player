@@ -59,11 +59,7 @@ internal class AudioViewModel(
      * Speeds move in steps of 0.05.
      */
     fun setSpeed(speed: Float) {
-        val snapped =
-            ((speed * STEPS_PER_UNIT).roundToInt() / STEPS_PER_UNIT).coerceIn(
-                MIN_SPEED,
-                MAX_SPEED,
-            )
+        val snapped = snapSpeed(speed)
         player.setSpeed(snapped)
         settings.updateSynced { it.copy(playbackSpeed = snapped) }
         scope.launch { recorder.flush() }
@@ -77,8 +73,10 @@ internal class AudioViewModel(
         }
 
     fun setSkipSilence(enabled: Boolean) = settings.updateSynced { it.copy(skipSilence = enabled) }
-
-    private companion object {
-        const val STEPS_PER_UNIT = 20f
-    }
 }
+
+private const val STEPS_PER_UNIT = 20f
+
+/** [speed] moved to the nearest step of 0.05 and kept within the supported range. */
+internal fun snapSpeed(speed: Float): Float =
+    ((speed * STEPS_PER_UNIT).roundToInt() / STEPS_PER_UNIT).coerceIn(MIN_SPEED, MAX_SPEED)

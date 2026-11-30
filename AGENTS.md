@@ -418,8 +418,7 @@ Build in this order unless told otherwise. Tick a box only when the task meets Â
       "best effort" with a documented limitation).
 - [x] 7d. Look and feel: settings page (library folder, appearance, About), the logo, the
       bottom strip, underlined tabs and compact search, last listened book opened at startup.
-      (The rest of item 10's settings are still to do.)
 - [x] 9. `core/sync` engine + `sync-file` backend + UI settings for choosing sync folder.
       Sync tests come before any UI wiring.
-- [ ] 10. Settings screen with all synced fields + per-device fields clearly separated.
+- [x] 10. Settings screen with all synced fields + per-device fields clearly separated.
 - [ ] 11. Packaging: `.desktop` file, `packageDeb`, `packageAppImage`, README install steps.

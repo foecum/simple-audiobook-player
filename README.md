@@ -53,8 +53,12 @@ loud audio can distort) and "Skip long silences", which jumps over pauses of thr
 longer using the book's waveform: it is best effort, and does nothing until the waveform is
 ready (a few seconds the first time a book is opened).
 
-Settings (the gear at the bottom right) hold the library folder, Light/Dark/System and the accent
-colour. The app opens on the book you listened to last, paused where you left it.
+Settings (the gear at the bottom right) hold every setting, in sections that say whether they are
+shared with your other devices or belong to this device only. Shared: appearance (mode, accent,
+cover tint) and playback (default speed, volume boost, rewind on resume and how long a pause
+triggers it, skipping silences, pausing at chapter ends, with a button to reset them). This device
+only: the library folder and how books are shown, the sync folder, and the device id (read-only).
+The app opens on the book you listened to last, paused where you left it.
 
 Sync is optional. In Settings, turn on "Shared folder" and choose a folder that Dropbox,
 Nextcloud, Syncthing or a USB stick carries; use the same folder on each device. Your listening

@@ -5,6 +5,7 @@ package sap.desktop
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import sap.desktop.model.SyncBackendType
 import sap.desktop.sync.SyncResult
 import kotlin.test.Test
@@ -15,6 +16,12 @@ class SyncSettingsUiTest {
         models.sync.start()
         test.tap("settingsButton")
         test.shows("settingsPage")
+    }
+
+    private fun UiEnv.scrollTap(tag: String) {
+        test.shows(tag)
+        test.onNodeWithTag(tag).performScrollTo()
+        test.tap(tag)
     }
 
     private fun UiEnv.textShows(
@@ -39,7 +46,7 @@ class SyncSettingsUiTest {
         uiTest {
             openSettings()
             models.syncFolderPicker.answer = "/shared"
-            test.tap("syncFolderOn")
+            scrollTap("syncFolderOn")
             test.shows("syncPath")
             textShows("syncPath", "/shared")
             textShows("syncStatus", "Up to date")
@@ -57,7 +64,7 @@ class SyncSettingsUiTest {
             test.shows("syncNow")
             test.waitUntil(timeoutMillis = WAIT_MS) { models.syncer.runs >= 1 }
             val before = models.syncer.runs
-            test.tap("syncNow")
+            scrollTap("syncNow")
             test.waitUntil(timeoutMillis = WAIT_MS) { models.syncer.runs > before }
         }
 
@@ -80,7 +87,7 @@ class SyncSettingsUiTest {
             models.settings.updateLocal { config.settings }
             openSettings()
             test.shows("syncPath")
-            test.tap("syncOff")
+            scrollTap("syncOff")
             test.hides("syncPath")
             assertEquals(SyncBackendType.NONE, config.settings.syncBackend)
         }

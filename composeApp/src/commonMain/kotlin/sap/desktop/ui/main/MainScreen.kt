@@ -120,6 +120,7 @@ private fun SettingsPage(
             onBack = onBack,
             onChooseFolder = app.library::chooseFolder,
             onChange = app.settings::updateSynced,
+            onChangeLocal = app.settings::updateLocal,
             sync =
                 SyncActions(
                     onSetEnabled = app.sync::setEnabled,
