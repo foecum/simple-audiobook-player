@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple Audiobook Player APT repository</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
+  pre { background: #f3f1f8; padding: 1rem; overflow-x: auto; border-radius: 8px; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #1c1b20; color: #e6e1e9; } pre { background: #2b2930; } a { color: #c7b8ff; }
+  }
+</style>
+</head>
+<body>
+<h1>Simple Audiobook Player</h1>
+<p>This is the APT repository for Debian 13 or newer and Ubuntu 24.04 or newer (x86-64). Add it once, and
+<code>sudo apt upgrade</code> installs new versions like any other package.</p>
+<pre>sudo install -d -m 0755 /etc/apt/keyrings
+wget -qO- https://foecum.github.io/simple-audiobook-player/simple-audiobook-player.asc \
+  | sudo tee /etc/apt/keyrings/simple-audiobook-player.asc &gt; /dev/null
+echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/simple-audiobook-player.asc] https://foecum.github.io/simple-audiobook-player stable main" \
+  | sudo tee /etc/apt/sources.list.d/simple-audiobook-player.list
+sudo apt update
+sudo apt install simple-audiobook-player</pre>
+<p>Source code, screenshots and other ways to install:
+<a href="https://github.com/foecum/simple-audiobook-player">github.com/foecum/simple-audiobook-player</a></p>
+</body>
+</html>

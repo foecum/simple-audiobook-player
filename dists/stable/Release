@@ -1,0 +1,24 @@
+Architectures: amd64
+Codename: stable
+Components: main
+Date: Tue, 01 Dec 2026 08:46:42 +0000
+Description: Simple Audiobook Player for Debian and Ubuntu
+Label: Simple Audiobook Player
+Origin: Simple Audiobook Player
+Suite: stable
+MD5Sum:
+ 0a2aad2fa570a8090d7ebaa7071ce171             1167 Release
+ a448d9964acf6404c65db7237abb9788             1090 main/binary-amd64/Packages
+ 47d1996690eadfe36c83170ac914a654              674 main/binary-amd64/Packages.gz
+SHA1:
+ cf7b72113e7090026bd5a1faee2a839b72303eb2             1167 Release
+ b2bad19eb4a4804fe9ea2cf000364f499dbfd68d             1090 main/binary-amd64/Packages
+ e44854b9e96c0dba7bc17e619bfc2391e6f9ce30              674 main/binary-amd64/Packages.gz
+SHA256:
+ a2d18df0f7edb3bb275bf1ca5617f531298c6143024e9edd392f9026eeff9ff2             1167 Release
+ 9c63c01d563e386babc0afe75e4c0b851a1125a1a2ac19a9522e32eab7afc129             1090 main/binary-amd64/Packages
+ 63a0dd86054ae78048d530db9689252972f7b33b990eb22bfcd64e33adcde49e              674 main/binary-amd64/Packages.gz
+SHA512:
+ d1fd148c2c7283ad4a98982f80be6f6930e5db32ba355b22c14cec75400b5ea95be03719d0a072743673bd1a701ea350daf4537cb906c02d632c94a3ecf88a2f             1167 Release
+ 9442e9811de23a71c37c77b58dcacf8ba0710d0ad4a853671914e422793082a67067f5d8f418f54c34c17436356625d07030dc043c3e1b601296e1ab3c54b2ab             1090 main/binary-amd64/Packages
+ 397957197f9c77de760ed46df540f7a79eef9a579f71fe5ce229e5e0c8f2b773844555bcb4a614ac5f7960eb29753cf36fa87c9e24803ff2e9adb77d22945cbf              674 main/binary-amd64/Packages.gz

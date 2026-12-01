@@ -1,0 +1,17 @@
+Package: simple-audiobook-player
+Architecture: amd64
+Version: 0.1.1
+Priority: optional
+Section: sound
+Maintainer: Fauz Ecum <foecum@gmail.com>
+Installed-Size: 159730
+Provides: simple-audiobook-player
+Depends: libasound2t64, libatomic1, libbrotli1, libbz2-1.0, libc6, libexpat1, libfontconfig1, libfreetype6, libgcc-s1, libgif7, libgl1, libglib2.0-0t64, libglvnd0, libglx0, libgraphite2-3, libharfbuzz0b, libjpeg62-turbo, liblcms2-2, libpcre2-8-0, libpng16-16t64, libstdc++6, libx11-6, libxau6, libxcb1, libxdmcp6, libxext6, libxi6, libxrender1, libxtst6, xdg-utils, zlib1g , libvlc5, vlc-plugin-base
+Filename: pool/main/s/simple-audiobook-player/simple-audiobook-player_0.1.1_amd64.deb
+Size: 71852168
+MD5sum: 8871dd075347db80ee9f3b62ab64a268
+SHA1: da23ce3617900c3d894733e3445ce2283505d537
+SHA256: c17414d4a7083067b764d068468e5dd929c21f54b3f990acddba371e4c901574
+SHA512: ed969c1009c9ede623935dd473a4d81a0dbe33ed5a13d07891c159b4b05f17b46abced62cca482f522c1dc16aa130571e4363e91aa747141b3178087355049f8
+Description: A local-first audiobook player with position memory and optional folder sync
+
