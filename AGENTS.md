@@ -106,7 +106,8 @@ simple-audiobook-player/
 ├── packaging/
 │   ├── icons/                      # logo as SVG and PNG (16 to 512), checked by a test
 │   ├── simple-audiobook-player.desktop
-│   └── AppRun                      # entry point inside the AppImage
+│   ├── AppRun                      # entry point inside the AppImage
+│   └── apt/                        # APT repository build script, release config, landing page
 └── docs/
 ```
 
@@ -377,7 +378,9 @@ Do **not** implement, and do not accept PRs for:
 - Streaming, podcasts, radio, online catalogs.
 - Mobile (Android/iOS) targets in v1 — shared code must remain portable, but do not
   add mobile UI.
-- Auto-update mechanisms.
+- Auto-update mechanisms inside the app (it never downloads or installs updates itself). The
+  signed APT repository is not one: there the system's package manager updates the app, when
+  the user runs it.
 - Cover art fetched from the internet.
 
 If a request implies one of these, surface the conflict and ask before proceeding.

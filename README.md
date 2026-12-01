@@ -7,8 +7,9 @@ nothing leaves your machine unless you choose to sync through a folder of your o
 
 ![Simple Audiobook Player: chapters, the player and the book shelves side by side](docs/images/main-light.png)
 
-**[Download the .deb](https://github.com/foecum/simple-audiobook-player/releases/latest)** for
-Debian and Ubuntu, or see [Install](#install-debian-and-ubuntu).
+**Debian and Ubuntu:** [install from the APT repository](#option-1-from-the-apt-repository-recommended)
+to get updates with `apt upgrade`, or
+[download the .deb](https://github.com/foecum/simple-audiobook-player/releases/latest).
 
 ## Features
 
@@ -57,30 +58,54 @@ The pictures show a made-up library and are produced from the real interface (se
 
 ## Install (Debian and Ubuntu)
 
-**Download** the latest `.deb` from the
+For **Debian 13 (trixie) or newer, and Ubuntu 24.04 or newer**, on x86-64. Older releases (Debian
+12, Ubuntu 22.04) are not supported by the package yet; [build from source](#build-from-source)
+there.
+
+### Option 1: from the APT repository (recommended)
+
+Add the repository once; after that, new versions arrive with your normal system updates
+(`sudo apt update && sudo apt upgrade`).
+
+```bash
+sudo install -d -m 0755 /etc/apt/keyrings
+wget -qO- https://foecum.github.io/simple-audiobook-player/simple-audiobook-player.asc | sudo tee /etc/apt/keyrings/simple-audiobook-player.asc > /dev/null
+echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/simple-audiobook-player.asc] https://foecum.github.io/simple-audiobook-player stable main" | sudo tee /etc/apt/sources.list.d/simple-audiobook-player.list
+sudo apt update
+sudo apt install simple-audiobook-player
+```
+
+The key only lets apt check that packages really come from this project. The repository keeps the
+three newest versions.
+
+### Option 2: download the `.deb`
+
+Download the latest `.deb` from the
 [Releases page](https://github.com/foecum/simple-audiobook-player/releases/latest), or from a
-terminal:
+terminal, and install it:
 
 ```bash
-wget https://github.com/foecum/simple-audiobook-player/releases/download/v0.1.1/simple-audiobook-player_0.1.1_amd64.deb
+cd /tmp && wget https://github.com/foecum/simple-audiobook-player/releases/download/v0.1.1/simple-audiobook-player_0.1.1_amd64.deb
+sudo apt install /tmp/simple-audiobook-player_0.1.1_amd64.deb
 ```
 
-**Install** it. This also installs LibVLC (`libvlc5` and `vlc-plugin-base`), which plays the audio:
+Downloading to `/tmp` avoids apt's harmless notice that the file "couldn't be accessed by user
+'_apt'", which appears for files in your home folder. To update this way, install the newer
+`.deb` the same way; it replaces the old version and keeps your library and settings.
 
-```bash
-sudo apt install ./simple-audiobook-player_0.1.1_amd64.deb
-```
+### Either way
 
-"Simple Audiobook Player" now appears in your Audio menu; the program itself is under
-`/opt/simple-audiobook-player`. To **update**, download the newer `.deb` and install it the same
-way. To **remove** it:
+Both install LibVLC (`libvlc5` and `vlc-plugin-base`), which plays the audio. "Simple Audiobook
+Player" appears in your Audio menu; the program itself is under `/opt/simple-audiobook-player`.
+To **remove** it:
 
 ```bash
 sudo apt remove simple-audiobook-player
 ```
 
-The package is for Linux on x86-64. Your settings and library database stay in your home folder
-when you uninstall.
+Your settings and library database stay in your home folder when you uninstall. To also stop
+using the repository, delete `/etc/apt/sources.list.d/simple-audiobook-player.list` and
+`/etc/apt/keyrings/simple-audiobook-player.asc`.
 
 Another distribution, or want to change the code? See [Build from source](#build-from-source).
 
@@ -215,7 +240,7 @@ SAP_SCREENSHOTS=1 ./gradlew :composeApp:jvmTest --tests '*ScreenshotGenerator*'
 | `core:sync` | Sync engine, merge rules and backend interface |
 | `sync-file` | Folder-based sync backend (v1) |
 | `sync-server-client` | Server sync backend (v2, stubbed) |
-| `packaging` | Icons (PNG, `.ico`, `.icns`), desktop entry, `.deb` and AppImage inputs |
+| `packaging` | Icons (PNG, `.ico`, `.icns`), desktop entry, `.deb`, AppImage and APT repository inputs |
 
 Shared build configuration lives in `build-logic/` (`sap.kmp-module` convention plugin).
 Dependency versions are in `gradle/libs.versions.toml`.

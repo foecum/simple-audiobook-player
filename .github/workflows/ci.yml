@@ -1,6 +1,7 @@
 name: CI
 on:
   push:
+    branches-ignore: [gh-pages] # the published APT repository, not code
   pull_request:
 
 jobs:

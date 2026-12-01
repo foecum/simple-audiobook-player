@@ -411,3 +411,32 @@ The full contract is in [SYNC.md](SYNC.md); in short:
   `AppRun` consistent and runs `desktop-file-validate` when installed. `VersionTest` ties the
   packaged version to the one in About.
 
+### Publishing the APT repository
+
+`.github/workflows/apt-repo.yml` runs when a GitHub release is published (or by hand with a tag).
+It downloads the release's `.deb`, adds it to the site on the `gh-pages` branch with
+`packaging/apt/build-repo.sh`, and pushes that branch as one fresh commit. GitHub Pages serves it
+at `https://foecum.github.io/simple-audiobook-player/`. The script:
+
+- copies the package into `pool/main/s/simple-audiobook-player/` and keeps the newest three
+  versions (by version order, so `0.1.10` is newer than `0.1.3`);
+- writes `dists/stable/main/binary-amd64/Packages(.gz)` and `dists/stable/Release` with
+  `apt-ftparchive` (settings in `packaging/apt/release.conf`);
+- signs `Release` as `InRelease` and `Release.gpg`, and publishes the public key as
+  `simple-audiobook-player.asc` next to a small `index.html` with the install steps.
+
+It can be run locally against a folder to try a change; apt can then read the folder through a
+`file://` source. The package is built on Debian 13, so its dependencies use the `t64` library
+names of Debian 13 and Ubuntu 24.04; older releases cannot install it.
+
+One-time setup by the maintainer (the key never enters the repository):
+
+1. Create a signing key: `gpg --quick-gen-key "Simple Audiobook Player APT <you@example.com>"
+   ed25519 sign never`.
+2. Store it as a secret: `gpg --armor --export-secret-keys <fingerprint> | gh secret set
+   APT_SIGNING_KEY`, and the passphrase as `APT_SIGNING_PASSPHRASE` if it has one.
+3. Run the workflow once for the latest release (`gh workflow run apt-repo.yml -f tag=v0.1.1`),
+   which creates `gh-pages`, then turn on Pages for that branch.
+
+Changing the key later means every user must download the new public key, so keep it safe.
+
